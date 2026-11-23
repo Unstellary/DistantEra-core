@@ -70,8 +70,6 @@ public class LodRenderer implements IDebugRenderable
 	private static final IMinecraftClientWrapper MC = SingletonInjector.INSTANCE.get(IMinecraftClientWrapper.class);
 	private static final IIrisAccessor IRIS_ACCESSOR = ModAccessorInjector.INSTANCE.get(IIrisAccessor.class);
 	
-	private static final DebugWireframeHandler DEBUG_RENDERER = SingletonInjector.INSTANCE.get(DebugWireframeHandler.class);
-	
 	public static final LodRenderer INSTANCE = new LodRenderer();
 	
 	private static final DhApiBeforeGenericObjectRenderEvent.EventParam GENERIC_OBJ_RENDER_EVENT_PARAM = new DhApiBeforeGenericObjectRenderEvent.EventParam();
@@ -88,10 +86,7 @@ public class LodRenderer implements IDebugRenderable
 	//=============//
 	//region
 	
-	private LodRenderer() 
-	{
-		DEBUG_RENDERER.addRenderer(this, Config.Client.Advanced.Debugging.DebugWireframe.enableRendering);
-	}
+	private LodRenderer() { }
 	
 	//endregion
 	
