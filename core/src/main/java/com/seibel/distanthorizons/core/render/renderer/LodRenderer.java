@@ -68,7 +68,11 @@ public class LodRenderer implements IDebugRenderable
 			.build();
 	
 	private static final IMinecraftClientWrapper MC = SingletonInjector.INSTANCE.get(IMinecraftClientWrapper.class);
-	private static final IIrisAccessor IRIS_ACCESSOR = ModAccessorInjector.INSTANCE.get(IIrisAccessor.class);
+	/** Delayed accessing is necessary since this class can be loaded (via {@link DebugWireframeHandler}) before the mod accessors are bound. */
+	private static class DelayedAccessors
+	{
+		private static final IIrisAccessor IRIS = ModAccessorInjector.INSTANCE.get(IIrisAccessor.class);
+	}
 	
 	public static final LodRenderer INSTANCE = new LodRenderer();
 	
@@ -308,8 +312,8 @@ public class LodRenderer implements IDebugRenderable
 				}
 				
 				// far plane clip fading
-				if (IRIS_ACCESSOR == null
-					|| !IRIS_ACCESSOR.isShaderPackInUse())
+				if (DelayedAccessors.IRIS == null
+					|| !DelayedAccessors.IRIS.isShaderPackInUse())
 				{
 					// far fading would probably break shaders
 					// but is necessary for Anti-aliasing to apply to the sky/surrounding pixels properly
@@ -323,8 +327,8 @@ public class LodRenderer implements IDebugRenderable
 					&&
 					(
 						// AA should be handled by the shader
-						IRIS_ACCESSOR == null
-						|| !IRIS_ACCESSOR.isShaderPackInUse()
+						DelayedAccessors.IRIS == null
+						|| !DelayedAccessors.IRIS.isShaderPackInUse()
 					)
 				)
 				{
