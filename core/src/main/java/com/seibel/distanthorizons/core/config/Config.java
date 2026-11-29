@@ -711,6 +711,7 @@ public class Config
 					public static ConfigEntry<String> blocksDontUseSideTextureCsv = new ConfigEntry.Builder<String>()
 						.set("grass_block," +
 							"mycelium," +
+							"podzol," +
 							"nylium," +
 							"dirt_path," +
 							"grass" +

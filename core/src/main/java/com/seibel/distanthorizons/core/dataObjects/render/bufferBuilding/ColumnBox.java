@@ -489,7 +489,7 @@ public class ColumnBox
 		short grassSideTileId = BlockRenderRegistry.UNTEXTURED_ID;
 		short grassOverlayTileId = BlockRenderRegistry.UNTEXTURED_ID;
 		int grassOverlayColor = color;
-		if (irisBlockMaterialId == EDhApiBlockMaterial.GRASS.index
+		if ((irisBlockMaterialId == EDhApiBlockMaterial.GRASS.index || irisBlockMaterialId == EDhApiBlockMaterial.NETHER_STONE.index)
 			&& faceTileIdsByDirectionOrdinal != null
 			&& faceTileIdsByDirectionOrdinal.length > BlockRenderRegistry.GRASS_OVERLAY_TILE_INDEX
 			&& faceTileIdsByDirectionOrdinal[BlockRenderRegistry.GRASS_SIDE_TILE_INDEX] != BlockRenderRegistry.UNTEXTURED_ID
@@ -501,8 +501,11 @@ public class ColumnBox
 			grassOverlayTileId = faceTileIdsByDirectionOrdinal[BlockRenderRegistry.GRASS_OVERLAY_TILE_INDEX];
 			
 			// the rest of the side is dirt
-			color = ColorUtil.applyShade(clientLevelWrapper.getDirtBlockColor(), clientLevelWrapper.getShade(direction));
-			irisBlockMaterialId = EDhApiBlockMaterial.DIRT.index;
+			if (irisBlockMaterialId == EDhApiBlockMaterial.GRASS.index)
+			{
+				color = ColorUtil.applyShade(clientLevelWrapper.getDirtBlockColor(), clientLevelWrapper.getShade(direction));
+				irisBlockMaterialId = EDhApiBlockMaterial.DIRT.index;
+			}
 		}
 		boolean hasGrassOverlay = (grassOverlayTileId != BlockRenderRegistry.UNTEXTURED_ID);
 		// cut bases use the dirt color

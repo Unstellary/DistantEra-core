@@ -290,7 +290,9 @@ public class BlockRenderRegistry
 			}
 		}
 		
-		if (blockState.getMaterialId() == EDhApiBlockMaterial.GRASS.index)
+		// grass and nylium
+		if (blockState.getMaterialId() == EDhApiBlockMaterial.GRASS.index
+			|| (blockState.getMaterialId() == EDhApiBlockMaterial.NETHER_STONE.index && blockState.useBottomTextureForSides()))
 		{
 			faceTileIds = Arrays.copyOf(faceTileIds, GRASS_OVERLAY_TILE_INDEX + 1);
 			
