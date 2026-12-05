@@ -66,6 +66,12 @@ public class RenderBufferHandler implements AutoCloseable
 	private static final Matrix4f WORLD_VIEW_PROJ_JOML_MATRIX = new Matrix4f();
 	private static final DhMat4f FRUSTOM_DH_MATRIX = new DhMat4f();
 	
+	// occlusion culling F3 counts
+	public static volatile long occlusionVisibleQuadCount = 0;
+	public static volatile long occlusionTotalQuadCount = 0;
+	/** the visible count is only read back while F3 asks for it */
+	public static volatile boolean occlusionVisibleQuadCountRequested = false;
+	
 	
 	/** contains all relevant data */
 	public final LodQuadTree lodQuadTree;
@@ -418,6 +424,17 @@ public class RenderBufferHandler implements AutoCloseable
 		}
 		return "VBO Render Count: [" + bufferCountText + "]";
 		//return "Render Count, VBO: ["+bufferCountText+"] Vertex: ["+vertexCountText+"]";
+	}
+	public String getOcclusionCullingDebugMenuString()
+	{
+		if (!Config.Client.Advanced.Graphics.Experimental.occlusionCulling.get())
+		{
+			return "Occlusion Culling: off";
+		}
+		
+		occlusionVisibleQuadCountRequested = true;
+		long visiblePercent = occlusionVisibleQuadCount * 100 / Math.max(occlusionTotalQuadCount, 1);
+		return "Occlusion Culling: [" + F3Screen.NUMBER_FORMAT.format(occlusionVisibleQuadCount) + "/" + F3Screen.NUMBER_FORMAT.format(occlusionTotalQuadCount) + "] quads visible (" + visiblePercent + "%)";
 	}
 	public String getShadowPassRenderDebugMenuString()
 	{

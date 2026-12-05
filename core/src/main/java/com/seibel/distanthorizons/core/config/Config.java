@@ -994,6 +994,13 @@ public class Config
 						.addListener(WorldCurvatureConfigEventHandler.INSTANCE)
 						.build();
 					
+					public static ConfigEntry<Boolean> occlusionCulling = new ConfigEntry.Builder<Boolean>()
+						.set(false)
+						.comment(""
+							+ "If enabled, LODs the camera can't see aren't drawn. \n"
+							+ "")
+						.build();
+					
 					public static ConfigEntry<String> ignoredDimensionCsv = new ConfigEntry.Builder<String>()
 						.set("")
 						.comment(""

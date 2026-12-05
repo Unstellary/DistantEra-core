@@ -208,6 +208,7 @@ public class F3Screen
 				if (renderBufferHandler != null)
 				{
 					messageList.add(renderBufferHandler.getVboRenderDebugMenuString());
+					messageList.add(renderBufferHandler.getOcclusionCullingDebugMenuString());
 					String showPassString = renderBufferHandler.getShadowPassRenderDebugMenuString();
 					if (showPassString != null)
 					{

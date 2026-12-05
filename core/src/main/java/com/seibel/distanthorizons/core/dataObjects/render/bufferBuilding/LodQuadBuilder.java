@@ -143,6 +143,10 @@ public class LodQuadBuilder implements AutoCloseable
 	 */
 	private final ArrayList<BufferQuad> bufferQuadCacheList = new ArrayList<>();
 	
+	/** the group the quads being written are added to */
+	@Nullable
+	private BufferQuadGroup currentQuadGroup = null;
+	
 	private boolean doTransparency;
 	private IClientLevelWrapper clientLevelWrapper;
 	
@@ -412,20 +416,32 @@ public class LodQuadBuilder implements AutoCloseable
 	//==============//
 	//region
 	
-	public ArrayList<ByteBuffer> makeOpaqueVertexBuffers(PhantomArrayListCheckout checkout) { return this.makeVertexBuffers(checkout, this.opaqueQuads, this.opaqueModelQuads); }
-	public ArrayList<ByteBuffer> makeTransparentVertexBuffers(PhantomArrayListCheckout checkout) { return this.makeVertexBuffers(checkout, this.transparentQuads, this.transparentModelQuads); }
-	public ArrayList<ByteBuffer> makeWithoutSsaoVertexBuffers(PhantomArrayListCheckout checkout) { return this.makeVertexBuffers(checkout, NO_BOX_QUADS, this.modelQuadsWithoutSsao); }
-	private ArrayList<ByteBuffer> makeVertexBuffers(PhantomArrayListCheckout checkout, ArrayList<BufferQuad>[] quadList, ArrayList<BufferQuad> modelQuadList)
+	public ArrayList<ByteBuffer> makeOpaqueVertexBuffers(PhantomArrayListCheckout checkout, int sectionBlockWidth, ArrayList<ArrayList<BufferQuadGroup>> quadGroupsByBuffer) { return this.makeVertexBuffers(checkout, this.opaqueQuads, this.opaqueModelQuads, sectionBlockWidth, /*splitIntoTiles*/ true, quadGroupsByBuffer); }
+	// keeps the translucent draw order
+	public ArrayList<ByteBuffer> makeTransparentVertexBuffers(PhantomArrayListCheckout checkout, int sectionBlockWidth, ArrayList<ArrayList<BufferQuadGroup>> quadGroupsByBuffer) { return this.makeVertexBuffers(checkout, this.transparentQuads, this.transparentModelQuads, sectionBlockWidth, /*splitIntoTiles*/ false, quadGroupsByBuffer); }
+	public ArrayList<ByteBuffer> makeWithoutSsaoVertexBuffers(PhantomArrayListCheckout checkout, int sectionBlockWidth, ArrayList<ArrayList<BufferQuadGroup>> quadGroupsByBuffer) { return this.makeVertexBuffers(checkout, NO_BOX_QUADS, this.modelQuadsWithoutSsao, sectionBlockWidth, /*splitIntoTiles*/ true, quadGroupsByBuffer); }
+	/** which quarter of the section the quad starts in */
+	private static int getTileIndex(BufferQuad quad, int tileWidth) { return ((quad.x >= tileWidth) ? 1 : 0) + ((quad.z >= tileWidth) ? 2 : 0); }
+	private ArrayList<ByteBuffer> makeVertexBuffers(
+		PhantomArrayListCheckout checkout, 
+		ArrayList<BufferQuad>[] quadList, ArrayList<BufferQuad> modelQuadList, 
+		int sectionBlockWidth, boolean splitIntoTiles, ArrayList<ArrayList<BufferQuadGroup>> quadGroupsByBuffer)
 	{
 		ArrayList<ByteBuffer> byteBufferList = new ArrayList<>(3);
 		
 		int byteBufferSize = getMaxBufferByteSize();
+		
+		// tiles let hidden parts of a section be skipped
+		int tileWidth = sectionBlockWidth / 2;
+		int tileCount = splitIntoTiles ? 4 : 1;
 		
 		ByteBuffer buffer = null;
 		// the box face directions, then the model quads
 		for (int listIndex = 0; listIndex <= quadList.length; listIndex++)
 		{
 			ArrayList<BufferQuad> quads = (listIndex < quadList.length) ? quadList[listIndex] : modelQuadList;
+			// the buffers without SSAO have no box lists
+			int quadListIndex = (listIndex < quadList.length) ? listIndex : BufferQuadGroup.MODEL_QUAD_LIST_INDEX;
 			
 			// ignore empty directions
 			if (quads.isEmpty())
@@ -433,29 +449,54 @@ public class LodQuadBuilder implements AutoCloseable
 				continue;
 			}
 			
-			// put all the quads in this direction into the buffer
-			for (int quadIndex = 0; quadIndex < quads.size(); quadIndex++)
+			for (int tileIndex = 0; tileIndex < tileCount; tileIndex++)
 			{
-				// if this is the first iteration or the buffer is full, 
-				// create a new buffer
-				if (buffer == null 
-					|| buffer.remaining() < this.vertexFormat.bytesPerVertex * 4)
+				// put all the quads in this direction and tile into the buffer
+				for (int quadIndex = 0; quadIndex < quads.size(); quadIndex++)
 				{
-					if ((byteBufferList.size() + 1) > checkout.getByteBufferWrapperCount())
+					BufferQuad quad = quads.get(quadIndex);
+					if (splitIntoTiles
+						&& getTileIndex(quad, tileWidth) != tileIndex)
 					{
-						ByteBufferCheckoutWrapper wrapper = new ByteBufferCheckoutWrapper(byteBufferSize);
-						checkout.addByteBufferWrapper(wrapper);
-						buffer = wrapper.buffer;
-					}
-					else
-					{
-						buffer = checkout.getByteBuffer(byteBufferList.size(), byteBufferSize);
+						continue;
 					}
 					
-					byteBufferList.add(buffer);
+					// if this is the first iteration or the buffer is full, 
+					// create a new buffer
+					if (buffer == null 
+						|| buffer.remaining() < this.vertexFormat.bytesPerVertex * 4)
+					{
+						if ((byteBufferList.size() + 1) > checkout.getByteBufferWrapperCount())
+						{
+							ByteBufferCheckoutWrapper wrapper = new ByteBufferCheckoutWrapper(byteBufferSize);
+							checkout.addByteBufferWrapper(wrapper);
+							buffer = wrapper.buffer;
+						}
+						else
+						{
+							buffer = checkout.getByteBuffer(byteBufferList.size(), byteBufferSize);
+						}
+						
+						byteBufferList.add(buffer);
+						
+						// groups can't span buffers
+						quadGroupsByBuffer.add(new ArrayList<>());
+						this.currentQuadGroup = null;
+					}
+					
+					if (this.currentQuadGroup == null)
+					{
+						int firstQuad = buffer.position() / (this.vertexFormat.bytesPerVertex * 4);
+						this.currentQuadGroup = new BufferQuadGroup(quadListIndex, firstQuad);
+						quadGroupsByBuffer.get(quadGroupsByBuffer.size() - 1).add(this.currentQuadGroup);
+					}
+					
+					this.putQuad(buffer, quad);
+					this.currentQuadGroup.quadCount++;
 				}
 				
-				this.putQuad(buffer, quads.get(quadIndex));
+				// each tile gets its own group
+				this.currentQuadGroup = null;
 			}
 		}
 		
@@ -648,6 +689,8 @@ public class LodQuadBuilder implements AutoCloseable
 		bb.putShort(x);
 		bb.putShort(y);
 		bb.putShort(z);
+		
+		this.currentQuadGroup.addVertex(x, y, z);
 		
 		short meta = 0;
 		{

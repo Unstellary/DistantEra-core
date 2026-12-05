@@ -29,6 +29,7 @@ import com.seibel.distanthorizons.core.dataObjects.fullData.sources.FullDataSour
 import com.seibel.distanthorizons.core.dataObjects.render.ColumnRenderSource;
 import com.seibel.distanthorizons.core.dataObjects.render.columnViews.ColumnRenderView;
 import com.seibel.distanthorizons.core.util.RenderDataPointUtil;
+import com.seibel.distanthorizons.core.dataObjects.render.bufferBuilding.BufferQuadGroup;
 import com.seibel.distanthorizons.core.dataObjects.render.bufferBuilding.ColumnRenderBufferBuilder;
 import com.seibel.distanthorizons.core.dataObjects.render.bufferBuilding.LodQuadBuilder;
 import com.seibel.distanthorizons.core.dataObjects.transformers.FullDataToRenderDataTransformer;
@@ -194,12 +195,21 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 						PhantomArrayListCheckout withoutSsaoCheckout = LodQuadBuilder.ARRAY_LIST_POOL.checkoutByteBuffers(3);
 						
 						// create CPU vertex buffers
-						ArrayList<ByteBuffer> opaqueBuffers = lodQuadBuilder.makeOpaqueVertexBuffers(opaqueCheckout);
-						ArrayList<ByteBuffer> transparentBuffers = lodQuadBuilder.makeTransparentVertexBuffers(transparentCheckout);
-						ArrayList<ByteBuffer> withoutSsaoBuffers = lodQuadBuilder.makeWithoutSsaoVertexBuffers(withoutSsaoCheckout);
+						int sectionBlockWidth = DhSectionPos.getBlockWidth(this.pos);
+						ArrayList<ArrayList<BufferQuadGroup>> opaqueQuadGroupsByBuffer = new ArrayList<>();
+						ArrayList<ArrayList<BufferQuadGroup>> transparentQuadGroupsByBuffer = new ArrayList<>();
+						ArrayList<ArrayList<BufferQuadGroup>> withoutSsaoQuadGroupsByBuffer = new ArrayList<>();
+						ArrayList<ByteBuffer> opaqueBuffers = lodQuadBuilder.makeOpaqueVertexBuffers(opaqueCheckout, sectionBlockWidth, opaqueQuadGroupsByBuffer);
+						ArrayList<ByteBuffer> transparentBuffers = lodQuadBuilder.makeTransparentVertexBuffers(transparentCheckout, sectionBlockWidth, transparentQuadGroupsByBuffer);
+						ArrayList<ByteBuffer> withoutSsaoBuffers = lodQuadBuilder.makeWithoutSsaoVertexBuffers(withoutSsaoCheckout, sectionBlockWidth, withoutSsaoQuadGroupsByBuffer);
 						
 						// uploading will primarily happen on the render thread
-						this.uploadToGpuAsync(future, opaqueBuffers, transparentBuffers, withoutSsaoBuffers, lodQuadBuilder.getVertexFormat())
+						this.uploadToGpuAsync(
+							future,
+							opaqueBuffers, opaqueQuadGroupsByBuffer,
+							transparentBuffers, transparentQuadGroupsByBuffer,
+							withoutSsaoBuffers, withoutSsaoQuadGroupsByBuffer,
+							lodQuadBuilder.getVertexFormat())
 							// Join is used to prevent queuing up potentially thousands of
 							// upload tasks (each requiring their own staging buffer)
 							// causing an explosion of pooled memory use.
@@ -391,15 +401,21 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 	private synchronized CompletableFuture<LodBufferContainer> uploadToGpuAsync(
 		CompletableFuture<Void> parentFuture,
 		ArrayList<ByteBuffer> opaqueBuffers,
+		ArrayList<ArrayList<BufferQuadGroup>> opaqueQuadGroupsByBuffer,
 		ArrayList<ByteBuffer> transparentBuffers,
+		ArrayList<ArrayList<BufferQuadGroup>> transparentQuadGroupsByBuffer,
 		ArrayList<ByteBuffer> withoutSsaoBuffers,
+		ArrayList<ArrayList<BufferQuadGroup>> withoutSsaoQuadGroupsByBuffer,
 		EDhApiTerrainVertexFormat vertexFormat)
 	{
 		CompletableFuture<LodBufferContainer> uploadFuture = LodBufferContainer.tryMakeAndUploadBuffersAsync(
 			this.pos, this.clientLevelWrapper, 
 			opaqueBuffers, 
+			opaqueQuadGroupsByBuffer,
 			transparentBuffers,
+			transparentQuadGroupsByBuffer,
 			withoutSsaoBuffers,
+			withoutSsaoQuadGroupsByBuffer,
 			vertexFormat);
 		uploadFuture.whenComplete((bufferContainer, e) ->
 		{

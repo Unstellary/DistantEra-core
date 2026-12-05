@@ -76,6 +76,11 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 	private IDhApiVertexBufferWrapper[] vboTransparentWrappers;
 	private IDhApiVertexBufferWrapper[] vboWithoutSsaoWrappers;
 	
+	// one list of groups per buffer
+	public final ArrayList<ArrayList<BufferQuadGroup>> opaqueQuadGroupsByBuffer;
+	public final ArrayList<ArrayList<BufferQuadGroup>> transparentQuadGroupsByBuffer;
+	public final ArrayList<ArrayList<BufferQuadGroup>> withoutSsaoQuadGroupsByBuffer;
+	
 	private final IDhApiTerrainContainerUniformBufferWrapper uniformContainer;
 	
 	
@@ -85,11 +90,18 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 	//==============//
 	//region
 	
-	private LodBufferContainer(long pos, DhBlockPos minCornerBlockPos, EDhApiTerrainVertexFormat vertexFormat)
+	private LodBufferContainer(
+		long pos, DhBlockPos minCornerBlockPos, EDhApiTerrainVertexFormat vertexFormat,
+		ArrayList<ArrayList<BufferQuadGroup>> opaqueQuadGroupsByBuffer,
+		ArrayList<ArrayList<BufferQuadGroup>> transparentQuadGroupsByBuffer,
+		ArrayList<ArrayList<BufferQuadGroup>> withoutSsaoQuadGroupsByBuffer)
 	{
 		this.pos = pos;
 		this.minCornerBlockPos = new DhApiVec3i(minCornerBlockPos.getX(), minCornerBlockPos.getY(), minCornerBlockPos.getZ());
 		this.vertexFormat = vertexFormat;
+		this.opaqueQuadGroupsByBuffer = opaqueQuadGroupsByBuffer;
+		this.transparentQuadGroupsByBuffer = transparentQuadGroupsByBuffer;
+		this.withoutSsaoQuadGroupsByBuffer = withoutSsaoQuadGroupsByBuffer;
 		this.vboOpaqueWrappers = new IDhApiVertexBufferWrapper[0];
 		this.vboTransparentWrappers = new IDhApiVertexBufferWrapper[0];
 		this.vboWithoutSsaoWrappers = new IDhApiVertexBufferWrapper[0];
@@ -141,8 +153,11 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 	public static CompletableFuture<LodBufferContainer> tryMakeAndUploadBuffersAsync(
 		long pos, IClientLevelWrapper clientLevelWrapper,
 		ArrayList<ByteBuffer> opaqueBuffers,
+		ArrayList<ArrayList<BufferQuadGroup>> opaqueQuadGroupsByBuffer,
 		ArrayList<ByteBuffer> transparentBuffers,
+		ArrayList<ArrayList<BufferQuadGroup>> transparentQuadGroupsByBuffer,
 		ArrayList<ByteBuffer> withoutSsaoBuffers,
+		ArrayList<ArrayList<BufferQuadGroup>> withoutSsaoQuadGroupsByBuffer,
 		EDhApiTerrainVertexFormat vertexFormat
 	)
 	{
@@ -160,7 +175,7 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 			DhSectionPos.getMinCornerBlockX(pos),
 			clientLevelWrapper.getMinHeight(),
 			DhSectionPos.getMinCornerBlockZ(pos));
-		LodBufferContainer bufferContainer = new LodBufferContainer(pos, minCornerBlockPos, vertexFormat);
+		LodBufferContainer bufferContainer = new LodBufferContainer(pos, minCornerBlockPos, vertexFormat, opaqueQuadGroupsByBuffer, transparentQuadGroupsByBuffer, withoutSsaoQuadGroupsByBuffer);
 		
 		// update arrays to contain buffers
 		bufferContainer.vboOpaqueWrappers = resizeWrapperArray(bufferContainer.vboOpaqueWrappers, opaqueBuffers.size());
