@@ -128,7 +128,7 @@ public class ColumnRenderBufferBuilder
 		//===================//
 		
 		// pooled arrays for ColumnBox use
-		try (PhantomArrayListCheckout phantomArrayCheckout = ARRAY_LIST_POOL.checkoutLongArrays(2);
+		try (PhantomArrayListCheckout phantomArrayCheckout = ARRAY_LIST_POOL.checkoutLongArrays(1);
 			ColumnRenderView columnRenderData = ColumnRenderView.getPooled();
 			ColumnRenderView northAdjView = ColumnRenderView.getPooled();
 			ColumnRenderView southAdjView = ColumnRenderView.getPooled();

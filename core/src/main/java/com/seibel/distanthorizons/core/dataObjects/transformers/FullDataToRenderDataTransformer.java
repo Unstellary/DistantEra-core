@@ -75,7 +75,8 @@ public class FullDataToRenderDataTransformer
 	
 	@Nullable
 	public static ColumnRenderSource transformFullDataToRenderSource(
-			@Nullable FullDataSourceV2 fullDataSource, @Nullable IClientLevelWrapper levelWrapper, AbstractDhApiRenderDefinition renderDefinition)
+			@Nullable FullDataSourceV2 fullDataSource, @Nullable IClientLevelWrapper levelWrapper, AbstractDhApiRenderDefinition renderDefinition,
+			@Nullable EDhDirection adjDirection)
 	{
 		if (fullDataSource == null)
 		{
@@ -90,7 +91,7 @@ public class FullDataToRenderDataTransformer
 		
 		try
 		{
-			return transformCompleteFullDataToColumnData(levelWrapper, renderDefinition, fullDataSource);
+			return transformCompleteFullDataToColumnData(levelWrapper, renderDefinition, fullDataSource, adjDirection);
 		}
 		catch (InterruptedException e)
 		{
@@ -115,7 +116,8 @@ public class FullDataToRenderDataTransformer
 	 * Generally thrown if the method is running after the client leaves the current world.
 	 */
 	private static ColumnRenderSource transformCompleteFullDataToColumnData(
-		IClientLevelWrapper levelWrapper, AbstractDhApiRenderDefinition renderDefinition, FullDataSourceV2 fullDataSource) throws InterruptedException
+		IClientLevelWrapper levelWrapper, AbstractDhApiRenderDefinition renderDefinition, FullDataSourceV2 fullDataSource,
+		@Nullable EDhDirection adjDirection) throws InterruptedException
 	{
 		final long pos = fullDataSource.getPos();
 		final byte dataDetail = fullDataSource.getDataDetailLevel();
@@ -124,7 +126,7 @@ public class FullDataToRenderDataTransformer
 		
 		
 		
-		final ColumnRenderSource columnSource = ColumnRenderSource.createEmpty(pos, maxVertSliceCount, levelWrapper.getMinHeight(), renderDefinition);
+		final ColumnRenderSource columnSource = ColumnRenderSource.createEmpty(pos, maxVertSliceCount, levelWrapper.getMinHeight(), renderDefinition, adjDirection);
 		if (fullDataSource.isEmpty)
 		{
 			return columnSource;
@@ -140,9 +142,9 @@ public class FullDataToRenderDataTransformer
 			RenderDataPointReducingList reducingList = new RenderDataPointReducingList())
 		{
 			DhBlockPosMutable mutableBlockPos = new DhBlockPosMutable();
-			for (int x = 0; x < FullDataSourceV2.WIDTH; x++)
+			for (int x = columnSource.minX; x < columnSource.maxX; x++)
 			{
-				for (int z = 0; z < FullDataSourceV2.WIDTH; z++)
+				for (int z = columnSource.minZ; z < columnSource.maxZ; z++)
 				{
 					columnSource.populateColumnView(columnArrayView, x, z);
 					LongArrayList dataColumn = fullDataSource.getColumnAtRelPos(x, z);

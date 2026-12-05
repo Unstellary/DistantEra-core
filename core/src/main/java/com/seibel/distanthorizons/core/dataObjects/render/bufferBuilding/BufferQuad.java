@@ -154,18 +154,6 @@ public final class BufferQuad
 	
 	
 	
-	/** compares this quad's position to the given quad using pre-computed sort keys */
-	public int compare(BufferQuad quad, BufferMergeDirectionEnum compareDirection)
-	{
-		if (this.direction != quad.direction)
-			throw new IllegalArgumentException("The other quad is not in the same direction: " + quad.direction + " vs " + this.direction);
-		
-		return compareDirection == BufferMergeDirectionEnum.EastWest
-			? Long.compare(this.sortKeyEastWest, quad.sortKeyEastWest)
-			: Long.compare(this.sortKeyNorthSouth, quad.sortKeyNorthSouth);
-	}
-	
-	
 	/**
 	 * Attempts to merge the given quad into this one.
 	 *

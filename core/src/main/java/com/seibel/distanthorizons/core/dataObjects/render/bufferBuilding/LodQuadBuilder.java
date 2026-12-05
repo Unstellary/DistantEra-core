@@ -41,6 +41,7 @@ import com.seibel.distanthorizons.core.util.objects.pooling.PhantomArrayList.Pha
 import com.seibel.distanthorizons.coreapi.util.ColorUtil;
 import com.seibel.distanthorizons.core.wrapperInterfaces.minecraft.IMinecraftRenderWrapper;
 import com.seibel.distanthorizons.core.wrapperInterfaces.world.IClientLevelWrapper;
+import it.unimi.dsi.fastutil.longs.LongArrays;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -145,6 +146,8 @@ public class LodQuadBuilder implements AutoCloseable
 	
 	private boolean doTransparency;
 	private IClientLevelWrapper clientLevelWrapper;
+	/** read once per build */
+	private final float[] shadeByFaceIndex = new float[6];
 	
 	private EDhApiDebugRendering debugRenderingMode;
 	private EDhApiGrassSideRendering grassSideRenderingMode;
@@ -179,6 +182,10 @@ public class LodQuadBuilder implements AutoCloseable
 		this.doTransparency = doTransparency;
 		
 		this.clientLevelWrapper = clientLevelWrapper;
+		for (EDhDirection direction : EDhDirection.ALL)
+		{
+			this.shadeByFaceIndex[direction.faceIndex] = clientLevelWrapper.getShade(direction);
+		}
 		
 		this.debugRenderingMode = Config.Client.Advanced.Debugging.debugRenderingColors.get();
 		this.grassSideRenderingMode = Config.Client.Advanced.Graphics.Quality.grassSideRendering.get();
@@ -370,6 +377,27 @@ public class LodQuadBuilder implements AutoCloseable
 		//LOGGER.trace("Merged "+mergeCount+"/"+preQuadsCount+"("+(mergeCount / (double) preQuadsCount)+") quads");
 	}
 	
+	/** Sorts by the pre-computed sort keys, equal quads keep their order */
+	private static void sortQuads(ArrayList<BufferQuad> quads, BufferMergeDirectionEnum mergeDirection)
+	{
+		BufferQuad[] unsortedQuads = quads.toArray(new BufferQuad[0]);
+		long[] sortKeys = new long[unsortedQuads.length];
+		int[] sortedOrder = new int[unsortedQuads.length];
+		for (int i = 0; i < unsortedQuads.length; i++)
+		{
+			sortKeys[i] = (mergeDirection == BufferMergeDirectionEnum.EastWest)
+				? unsortedQuads[i].sortKeyEastWest
+				: unsortedQuads[i].sortKeyNorthSouth;
+			sortedOrder[i] = i;
+		}
+		
+		LongArrays.radixSortIndirect(sortedOrder, sortKeys, true);
+		for (int i = 0; i < unsortedQuads.length; i++)
+		{
+			quads.set(i, unsortedQuads[sortedOrder[i]]);
+		}
+	}
+	
 	/** Merges all of this builder's quads for the given directionIndex (up, down, left, etc.) in the given direction */
 	private static long mergeQuadsInternal(ArrayList<BufferQuad>[] list, int directionIndex, BufferMergeDirectionEnum mergeDirection)
 	{
@@ -378,7 +406,7 @@ public class LodQuadBuilder implements AutoCloseable
 			return 0;
 		}
 		
-		list[directionIndex].sort((objOne, objTwo) -> objOne.compare(objTwo, mergeDirection));
+		sortQuads(list[directionIndex], mergeDirection);
 		
 		long mergeCount = 0;
 		ListIterator<BufferQuad> iter = list[directionIndex].listIterator();
@@ -586,7 +614,7 @@ public class LodQuadBuilder implements AutoCloseable
 								// for horizontal and bottom faces of grass blocks, use the  dirt color to
 								// prevent green cliff walls
 								color = this.clientLevelWrapper.getDirtBlockColor();
-								color = ColorUtil.applyShade(color, this.clientLevelWrapper.getShade(quad.direction));
+								color = ColorUtil.applyShade(color, this.getShade(quad.direction));
 							}
 						}
 					}
@@ -708,6 +736,9 @@ public class LodQuadBuilder implements AutoCloseable
 	//region
 	
 	public EDhApiTerrainVertexFormat getVertexFormat() { return this.vertexFormat; }
+	
+	public boolean doesTransparency() { return this.doTransparency; }
+	public float getShade(EDhDirection direction) { return this.shadeByFaceIndex[direction.faceIndex]; }
 	
 	/** True if grass sides can draw their top block texture */
 	public boolean drawsGrassTopBlock()
