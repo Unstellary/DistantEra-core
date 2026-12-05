@@ -141,7 +141,7 @@ void main()
     gl_Position = uCombinedMatrix * vec4(vertexWorldPos, 1.0);
 
     // -1 if TAA is diabled
-    if (uFrameMod8 > 0)
+    if (uFrameMod8 >= 0.0)
     {
         // jittering the model around is necessary to smooth out TAA properly
         gl_Position.xy = TAAJitter(gl_Position.xy, gl_Position.w);
