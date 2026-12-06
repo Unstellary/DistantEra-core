@@ -305,7 +305,7 @@ public interface IChunkWrapper extends IBindable
 			// and in BigGlobe their worlds have a lot of constantly flowing lava, 
 			// which trigger chunk save events we don't want to handle
 			if (previousBlockState.isLiquid()
-				// Big Globe has a massive number of light emitting blocks that likely won't effect
+				// Big Globe has a massive number of light emitting blocks that likely won't affect
 				// an LODs appearance (ie molten_rock).
 				|| previousBlockState.getSerialString().contains("bigglobe"))
 			{
