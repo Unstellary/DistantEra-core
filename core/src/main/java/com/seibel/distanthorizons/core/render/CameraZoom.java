@@ -1,5 +1,6 @@
 package com.seibel.distanthorizons.core.render;
 
+import com.seibel.distanthorizons.api.enums.config.EDhApiDepthRange;
 import com.seibel.distanthorizons.api.objects.math.DhApiMat4f;
 import com.seibel.distanthorizons.core.api.internal.rendering.DhRenderState;
 import com.seibel.distanthorizons.core.config.Config;
@@ -8,6 +9,7 @@ import com.seibel.distanthorizons.core.util.math.DhMat4f;
 import com.seibel.distanthorizons.core.util.math.DhVec3f;
 import com.seibel.distanthorizons.core.wrapperInterfaces.minecraft.IMinecraftRenderWrapper;
 import com.seibel.distanthorizons.coreapi.util.MathUtil;
+import org.joml.Vector4f;
 
 /**
  * Describes how far the camera is currently zoomed in
@@ -52,6 +54,12 @@ public class CameraZoom
 	/** the camera's look direction projected onto the XZ plane, normalized */
 	public double lookDirectionZ;
 	
+	/** where the crosshair hits the LODs */
+	public double crosshairTargetX;
+	/** where the crosshair hits the LODs */
+	public double crosshairTargetZ;
+	public boolean hasCrosshairTarget = false;
+	
 	
 	
 	//==============//
@@ -60,6 +68,12 @@ public class CameraZoom
 	//region
 	
 	private static CameraZoom createNotZoomed() { return new CameraZoom(NOT_ZOOMED_MAGNIFICATION, 0.0, 0.0, 0.0); }
+	public CameraZoom copy()
+	{
+		CameraZoom copy = CameraZoom.createNotZoomed();
+		copy.set(this);
+		return copy;
+	}
 	private CameraZoom(double magnification, double coneTanHalfAngle, double lookDirectionX, double lookDirectionZ)
 	{
 		this.magnification = magnification;
@@ -165,13 +179,38 @@ public class CameraZoom
 			lookAtVector.x / lookLengthXZ, lookAtVector.z / lookLengthXZ);
 	}
 	
-	private void set(CameraZoom that) { this.set(that.magnification, that.coneTanHalfAngle, that.lookDirectionX, that.lookDirectionZ); }
+	private void set(CameraZoom that)
+	{
+		this.set(that.magnification, that.coneTanHalfAngle, that.lookDirectionX, that.lookDirectionZ);
+		this.crosshairTargetX = that.crosshairTargetX;
+		this.crosshairTargetZ = that.crosshairTargetZ;
+		this.hasCrosshairTarget = that.hasCrosshairTarget;
+	}
 	private void set(double magnification, double coneTanHalfAngle, double lookDirectionX, double lookDirectionZ)
 	{
 		this.magnification = magnification;
 		this.coneTanHalfAngle = coneTanHalfAngle;
 		this.lookDirectionX = lookDirectionX;
 		this.lookDirectionZ = lookDirectionZ;
+	}
+	
+	/** Sets the crosshair target from DH's depth at the center of the screen */
+	public void setCrosshairTarget(float centerDepth, RenderParam renderParams)
+	{
+		// nothing is drawn at the crosshair
+		if (centerDepth == renderParams.renderDefinition.getDepthDirection().farDepth)
+		{
+			this.hasCrosshairTarget = false;
+			return;
+		}
+		
+		// the screen center is at 0, 0
+		float ndcZ = (renderParams.renderDefinition.getDepthRange() == EDhApiDepthRange.ZERO_TO_POS_ONE) ? centerDepth : (centerDepth * 2.0f) - 1.0f;
+		Vector4f cameraOffset = DhMat4f.createJomlMatrix(renderParams.dhInverseMvmProjectionMatrix).transform(new Vector4f(0.0f, 0.0f, ndcZ, 1.0f));
+		
+		this.crosshairTargetX = renderParams.exactCameraPosition.x + (cameraOffset.x / cameraOffset.w);
+		this.crosshairTargetZ = renderParams.exactCameraPosition.z + (cameraOffset.z / cameraOffset.w);
+		this.hasCrosshairTarget = true;
 	}
 	
 	//endregion
@@ -204,6 +243,18 @@ public class CameraZoom
 		// 2D cross product, how far the circle's center is from the camera's look line
 		double distanceAcrossLook = Math.abs((offsetX * this.lookDirectionZ) - (offsetZ * this.lookDirectionX));
 		return distanceAcrossLook <= (distanceAlongLook * this.coneTanHalfAngle) + circleRadius;
+	}
+	
+	/** Returns the horizontal angle in radians between the look direction and the nearest edge of the given circle. */
+	public double getAngleFromLookDirection(double originX, double originZ, double circleCenterX, double circleCenterZ, double circleRadius)
+	{
+		double offsetX = circleCenterX - originX;
+		double offsetZ = circleCenterZ - originZ;
+		
+		double distanceAlongLook = (offsetX * this.lookDirectionX) + (offsetZ * this.lookDirectionZ);
+		// circles the look line passes through are at 0
+		double distanceAcrossLook = Math.max(0.0, Math.abs((offsetX * this.lookDirectionZ) - (offsetZ * this.lookDirectionX)) - circleRadius);
+		return Math.atan2(distanceAcrossLook, distanceAlongLook);
 	}
 	
 	//endregion
