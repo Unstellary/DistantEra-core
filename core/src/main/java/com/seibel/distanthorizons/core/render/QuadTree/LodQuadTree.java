@@ -865,6 +865,8 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			int aCenterZ = DhSectionPos.getCenterBlockPosZ(a.pos);
 			int bCenterX = DhSectionPos.getCenterBlockPosX(b.pos);
 			int bCenterZ = DhSectionPos.getCenterBlockPosZ(b.pos);
+			long aParentPos = DhSectionPos.getParentPos(a.pos);
+			long bParentPos = DhSectionPos.getParentPos(b.pos);
 			
 			if (zoomedIn)
 			{
@@ -881,11 +883,11 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 				if (aInZoom && zoom.hasCrosshairTarget)
 				{
 					// nearest the crosshair target first
-					double aTargetDistanceSquared = MathUtil.pow2(aCenterX - zoom.crosshairTargetX) + MathUtil.pow2(aCenterZ - zoom.crosshairTargetZ);
-					double bTargetDistanceSquared = MathUtil.pow2(bCenterX - zoom.crosshairTargetX) + MathUtil.pow2(bCenterZ - zoom.crosshairTargetZ);
-					if (aTargetDistanceSquared != bTargetDistanceSquared)
+					int aTargetDistance = DhSectionPos.getChebyshevSignedBlockDistance(aParentPos, (int) zoom.crosshairTargetX, (int) zoom.crosshairTargetZ);
+					int bTargetDistance = DhSectionPos.getChebyshevSignedBlockDistance(bParentPos, (int) zoom.crosshairTargetX, (int) zoom.crosshairTargetZ);
+					if (aTargetDistance != bTargetDistance)
 					{
-						return Double.compare(aTargetDistanceSquared, bTargetDistanceSquared);
+						return Integer.compare(aTargetDistance, bTargetDistance);
 					}
 				}
 				else if (aInZoom)
@@ -900,7 +902,14 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 				}
 			}
 			
-			// closer LODs first
+			// closer parents first so siblings load together
+			int aParentDistance = DhSectionPos.getChebyshevSignedBlockDistance(aParentPos, playerPos);
+			int bParentDistance = DhSectionPos.getChebyshevSignedBlockDistance(bParentPos, playerPos);
+			if (aParentDistance != bParentDistance)
+			{
+				return Integer.compare(aParentDistance, bParentDistance);
+			}
+			
 			double aDist = playerPos.dist(aCenterX, aCenterZ);
 			double bDist = playerPos.dist(bCenterX, bCenterZ);
 			return Double.compare(aDist, bDist); // smaller numbers first
