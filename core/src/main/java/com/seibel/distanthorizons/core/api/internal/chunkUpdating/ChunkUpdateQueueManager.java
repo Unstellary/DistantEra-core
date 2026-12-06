@@ -58,6 +58,7 @@ public class ChunkUpdateQueueManager implements AutoCloseable
 	
 	
 	private final Set<DhChunkPos> ignoredChunkPosSet = Collections.newSetFromMap(new ConcurrentHashMap<>());
+	private final Set<DhChunkPos> queuedChunkPosSet = Collections.newSetFromMap(new ConcurrentHashMap<>());
 	
 	private final ExecutorService queueingThread;
 	private final Object queueThreadNotifier = new Object();
@@ -111,7 +112,8 @@ public class ChunkUpdateQueueManager implements AutoCloseable
 	public boolean contains(DhChunkPos pos) 
 	{ 
 		return this.updateQueue.contains(pos)
-			|| this.ignoredChunkPosSet.contains(pos)	
+			|| this.ignoredChunkPosSet.contains(pos)
+			|| this.queuedChunkPosSet.contains(pos)
 			|| this.preUpdateQueue.contains(pos); 
 	}
 	
@@ -368,10 +370,22 @@ public class ChunkUpdateQueueManager implements AutoCloseable
 		ChunkUpdateData updateData = this.updateQueue.popClosest();
 		try
 		{
-			executor.execute(() -> this.processChunkUpdate(updateData));
+			this.queuedChunkPosSet.add(updateData.chunkWrapper.getChunkPos());
+			executor.execute(() ->
+			{
+				try
+				{
+					this.processChunkUpdate(updateData);
+				}
+				finally
+				{
+					this.queuedChunkPosSet.remove(updateData.chunkWrapper.getChunkPos());
+				}
+			});
 		}
 		catch (RejectedExecutionException ignore)
 		{
+			this.queuedChunkPosSet.remove(updateData.chunkWrapper.getChunkPos());
 			this.updateQueue.addItem(updateData.chunkWrapper.getChunkPos(), updateData);
 		}
 	}
