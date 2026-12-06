@@ -39,8 +39,8 @@ layout (std140) uniform occlusionUniformBlock
 };
 
 // box min and first quad, box max and quad count, section corner and quad list
-uniform isampler2D uGroupTable;
-uniform usampler2D uPreviousVisibleCommands;
+uniform isamplerBuffer uGroupTable;
+uniform usamplerBuffer uPreviousVisibleCommands;
 
 // level 0 is DH's depth
 uniform sampler2D uDepthLevel0;
@@ -53,8 +53,6 @@ uniform sampler2D uDepthLevel6;
 uniform sampler2D uDepthLevel7;
 uniform sampler2D uDepthLevel8;
 uniform sampler2D uDepthLevel9;
-uniform sampler2D uDepthLevel10;
-uniform sampler2D uDepthLevel11;
 
 layout(location = 0) flat out uint vVisibleCommandValue;
 layout(location = 1) flat out uint vNewlyVisibleCommandValue;
@@ -80,9 +78,7 @@ float readDepthLevel(int level, ivec2 texel)
         case 6: return texelFetch(uDepthLevel6, texel, 0).r;
         case 7: return texelFetch(uDepthLevel7, texel, 0).r;
         case 8: return texelFetch(uDepthLevel8, texel, 0).r;
-        case 9: return texelFetch(uDepthLevel9, texel, 0).r;
-        case 10: return texelFetch(uDepthLevel10, texel, 0).r;
-        default: return texelFetch(uDepthLevel11, texel, 0).r;
+        default: return texelFetch(uDepthLevel9, texel, 0).r;
     }
 }
 
@@ -265,10 +261,9 @@ void main()
     int commandInt = gl_VertexIndex % INTS_PER_COMMAND;
     
     int tableIndex = group * TABLE_TEXELS_PER_GROUP;
-    ivec2 tableTexel = ivec2(tableIndex % TABLE_TEXTURE_WIDTH, tableIndex / TABLE_TEXTURE_WIDTH);
-    ivec4 boxMinAndFirstQuad = texelFetch(uGroupTable, tableTexel, 0);
-    ivec4 boxMaxAndQuadCount = texelFetch(uGroupTable, tableTexel + ivec2(1, 0), 0);
-    ivec4 sectionCornerAndQuadList = texelFetch(uGroupTable, tableTexel + ivec2(2, 0), 0);
+    ivec4 boxMinAndFirstQuad = texelFetch(uGroupTable, tableIndex);
+    ivec4 boxMaxAndQuadCount = texelFetch(uGroupTable, tableIndex + 1);
+    ivec4 sectionCornerAndQuadList = texelFetch(uGroupTable, tableIndex + 2);
     int quadCount = boxMaxAndQuadCount.w;
     
     bool visible = false;
@@ -296,7 +291,7 @@ void main()
     }
     else if (commandInt == 1)
     {
-        bool previouslyVisible = (texelFetch(uPreviousVisibleCommands, commandTexel, 0).r != 0u);
+        bool previouslyVisible = (texelFetch(uPreviousVisibleCommands, gl_VertexIndex).r != 0u);
         commandValue = visible ? 1u : 0u;
         newlyVisibleCommandValue = (visible && !previouslyVisible) ? 1u : 0u;
     }
