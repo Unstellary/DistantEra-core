@@ -171,6 +171,6 @@ vec4 TemporalAntiAlias(vec4 currentColor)
 
 void main()
 {
-    vec4 currentColor = getCurrentColor(texPos);
+    vec4 currentColor = getCurrentColor(texCoord);
     fragColor = TemporalAntiAlias(currentColor);
 }
