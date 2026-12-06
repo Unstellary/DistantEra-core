@@ -257,8 +257,15 @@ void main()
 {
     gl_PointSize = 1.0;
     
-    int group = gl_VertexIndex / INTS_PER_COMMAND;
-    int commandInt = gl_VertexIndex % INTS_PER_COMMAND;
+    int vertexIndex;
+    #ifdef VULKAN
+    vertexIndex = gl_VertexIndex;
+    #else
+    vertexIndex = gl_VertexID;
+    #endif
+    
+    int group = vertexIndex / INTS_PER_COMMAND;
+    int commandInt = vertexIndex % INTS_PER_COMMAND;
     
     int tableIndex = group * TABLE_TEXELS_PER_GROUP;
     ivec4 boxMinAndFirstQuad = texelFetch(uGroupTable, tableIndex);
@@ -279,7 +286,7 @@ void main()
         visible = isGroupVisible(relativeMin, relativeMax, minHeight, maxHeight, sectionCornerAndQuadList.w);
     }
     
-    ivec2 commandTexel = ivec2(gl_VertexIndex % COMMAND_TEXTURE_WIDTH, gl_VertexIndex / COMMAND_TEXTURE_WIDTH);
+    ivec2 commandTexel = ivec2(vertexIndex % COMMAND_TEXTURE_WIDTH, vertexIndex / COMMAND_TEXTURE_WIDTH);
     
     // index count, instance count, first index, vertex offset, first instance
     uint commandValue = 0u;
@@ -291,7 +298,7 @@ void main()
     }
     else if (commandInt == 1)
     {
-        bool previouslyVisible = (texelFetch(uPreviousVisibleCommands, gl_VertexIndex).r != 0u);
+        bool previouslyVisible = (texelFetch(uPreviousVisibleCommands, vertexIndex).r != 0u);
         commandValue = visible ? 1u : 0u;
         newlyVisibleCommandValue = (visible && !previouslyVisible) ? 1u : 0u;
     }

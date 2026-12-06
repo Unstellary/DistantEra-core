@@ -43,6 +43,9 @@ public abstract class AbstractOcclusionCuller
 	protected static final int SLOT_COMMAND_BYTES = SLOT_COMMAND_INTS * Integer.BYTES;
 	protected static final int COMMAND_SLOTS_PER_ROW = MAX_TEXTURE_WIDTH / SLOT_COMMAND_INTS;
 
+	/** with the group table and commands the test binds 12 textures */
+	protected static final int MAX_DEPTH_LEVEL_COUNT = 10;
+
 
 	private int slotCapacity = 0;
 	private IOcclusionCulledBuffer[] slotOwners = new IOcclusionCulledBuffer[0];
