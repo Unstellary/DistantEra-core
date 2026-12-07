@@ -310,7 +310,7 @@
   "distanthorizons.config.client.advanced.nativeZoom.enableNativeZoom":
     "Zoom Key",
   "distanthorizons.config.client.advanced.nativeZoom.enableNativeZoom.@tooltip":
-    "Hold the zoom key (C by default, see Controls) to zoom in.\nLODs in the zoomed direction get a higher quality.\n\nDisabled automatically when another zoom mod is installed (Zoomify, OK Zoomer...).",
+    "Hold the zoom key (C by default, see Controls) to zoom in.\nLODs in the zoomed direction get a higher quality.\n\nIf another zoom mod (Zoomify, OK Zoomer...) uses the same key,\nthis zoom is paused until one of them is rebound.",
   "distanthorizons.config.client.advanced.nativeZoom.zoomMagnification":
     "Zoom Magnification",
   "distanthorizons.config.client.advanced.nativeZoom.zoomMagnification.@tooltip":
