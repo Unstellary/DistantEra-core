@@ -122,7 +122,7 @@
   "key.distanthorizons.zoom": "Zoom",
   "distanthorizons.config.client.advanced.nativeZoom": "Zoom",
   "distanthorizons.config.client.advanced.nativeZoom.enableNativeZoom": "Touche de zoom",
-  "distanthorizons.config.client.advanced.nativeZoom.enableNativeZoom.@tooltip": "Maintenez la touche de zoom (C par défaut, voir Commandes) pour zoomer.\nLes LOD dans la direction visée passent en meilleure qualité.\n\nDésactivé automatiquement si un autre mod de zoom est installé (Zoomify, OK Zoomer…).",
+  "distanthorizons.config.client.advanced.nativeZoom.enableNativeZoom.@tooltip": "Maintenez la touche de zoom (C par défaut, voir Commandes) pour zoomer.\nLes LOD dans la direction visée passent en meilleure qualité.\n\nSi un autre mod de zoom (Zoomify, OK Zoomer…) utilise la même touche,\nce zoom est mis en pause jusqu'à ce que l'une des deux soit réassignée.",
   "distanthorizons.config.client.advanced.nativeZoom.zoomMagnification": "Grossissement du zoom",
   "distanthorizons.config.client.advanced.nativeZoom.zoomMagnification.@tooltip": "Grossissement appliqué quand la touche de zoom est enfoncée.\n4,0 affiche les choses 4 fois plus grandes.",
   "distanthorizons.config.client.advanced.nativeZoom.scrollToAdjustZoom": "Molette pour régler le zoom",
