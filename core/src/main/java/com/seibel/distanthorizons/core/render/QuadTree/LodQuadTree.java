@@ -110,6 +110,11 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 	
 	private final AtomicBoolean requeueAllRetrievalTasksRef = new AtomicBoolean(false);
 	private final AtomicBoolean queueThreadRunningRef = new AtomicBoolean(false);
+	/**
+	 * DistantEra: set when {@link #close()} is called,
+	 * prevents ticks (and zoom buffer caching) from running after/while the tree is being closed.
+	 */
+	private volatile boolean closed = false;
 	
 	
 	/**
@@ -274,6 +279,11 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 		
 		
 		
+		if (this.closed)
+		{
+			return;
+		}
+		
 		// don't tick the tree if a modification is still going
 		if (this.treeTickLock.tryLock())
 		{
@@ -282,7 +292,11 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			
 			try
 			{
-				this.updateAllRenderSections(playerPos);
+				// DistantEra: the tree may have been closed while waiting for the lock
+				if (!this.closed)
+				{
+					this.updateAllRenderSections(playerPos);
+				}
 			}
 			catch (Exception e)
 			{
@@ -955,8 +969,10 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 	 */
 	private void tryCacheZoomBuffers(LodRenderSection renderSection, DhBlockPos2D playerPos, long nowMs)
 	{
-		if (this.zoomBufferCache.getMaxTotalSize() <= 0)
+		if (this.closed
+			|| this.zoomBufferCache.getMaxTotalSize() <= 0)
 		{
+			// closing the section will free its buffers
 			return;
 		}
 		
@@ -1612,10 +1628,10 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 		DEBUG_RENDERER.unregister(this, Config.Client.Advanced.Debugging.DebugWireframe.showQuadTreeRenderStatus);
 		Config.Common.WorldGenerator.generatorPlan.removeListener(this);
 		
-		this.fullDataRetrievalQueueThread.shutdownNow();
+		// DistantEra: stop ticks from caching more zoom LODs
+		this.closed = true;
 		
-		// DistantEra: free any cached zoom LODs (the GL deletion runs on the render thread)
-		this.zoomBufferCache.clear();
+		this.fullDataRetrievalQueueThread.shutdownNow();
 		
 		
 		ThreadPoolExecutor mainCleanupExecutor = ThreadPoolUtil.getCleanupExecutor();
@@ -1638,6 +1654,11 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 						quadNode.value = null;
 					}
 				}
+				
+				// DistantEra: free any cached zoom LODs (the GL deletion runs on the render thread).
+				// Done while holding the tick lock so a tick that was still running
+				// can't add new buffers to the cache after it was cleared.
+				this.zoomBufferCache.clear();
 			}
 			finally
 			{
