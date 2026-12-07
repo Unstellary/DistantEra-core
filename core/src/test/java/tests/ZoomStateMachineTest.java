@@ -319,6 +319,20 @@ public class ZoomStateMachineTest
 	}
 
 	@Test
+	public void childrenRefinedForZoom()
+	{
+		// a node at section detail 9 is split because the zoomed expected detail is finer
+		
+		// without zoom the tree would want detail 9 (or 10): it's only split because of the zoom
+		Assert.assertTrue(CameraZoom.areChildrenRefinedForZoom(false, 9, 9));
+		Assert.assertTrue(CameraZoom.areChildrenRefinedForZoom(false, 9, 10));
+		// without zoom the tree would want detail 8: the node is split anyway (IE after teleporting closer)
+		Assert.assertFalse(CameraZoom.areChildrenRefinedForZoom(false, 9, 8));
+		// descendants of zoom-only nodes are zoom-only too
+		Assert.assertTrue(CameraZoom.areChildrenRefinedForZoom(true, 9, 8));
+	}
+	
+	@Test
 	public void sectionPriorityOrdering()
 	{
 		ZoomCone cone = new ZoomCone(8, 16.0, CONE_TAN, 1.0, 0.0); // looking towards +X

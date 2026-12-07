@@ -88,6 +88,12 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 	 */
 	public volatile boolean renderDataDirty = false;
 	public boolean queuedMissingSectionsForRetrieval = false;
+	/**
+	 * DistantEra: true if, the last time the quad tree walked to this section,
+	 * it only existed because the camera was zoomed in. <br>
+	 * Only accessed by the quad tree's tick thread.
+	 */
+	public boolean refinedForZoom = false;
 	
 	/** this reference is necessary so we can determine what VBO to render */
 	public volatile LodBufferContainer renderBufferContainer;
