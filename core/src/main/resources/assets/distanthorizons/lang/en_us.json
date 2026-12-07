@@ -143,6 +143,10 @@
     "Zoom Quality Retention (seconds)",
   "distanthorizons.config.client.advanced.graphics.quality.zoomQualityRetentionSeconds.@tooltip":
     "How many seconds the extra zoom quality is kept after zooming out. \nThis lets you quickly zoom back in without waiting for LODs to reload. \n\n0 = drop the extra quality immediately.",
+  "distanthorizons.config.client.advanced.graphics.quality.zoomQualityCacheSizeInMb":
+    "Zoom LOD Cache Size (MB)",
+  "distanthorizons.config.client.advanced.graphics.quality.zoomQualityCacheSizeInMb.@tooltip":
+    "How much GPU memory (in MB) can be used to keep recently \ndropped zoomed-in LODs, so they don't need to be rebuilt \nwhen zooming back in on the same area. \n\n0 = disable this cache.",
   "distanthorizons.config.client.advanced.graphics.quality.prioritizeZoomedLods":
     "Prioritize Zoomed LODs",
   "distanthorizons.config.client.advanced.graphics.quality.prioritizeZoomedLods.@tooltip":

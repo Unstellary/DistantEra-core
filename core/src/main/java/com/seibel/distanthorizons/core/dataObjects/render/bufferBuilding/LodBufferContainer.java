@@ -66,6 +66,13 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 	
 	public boolean buffersUploaded = false;
 	
+	/** 
+	 * DistantEra: roughly how much GPU memory this container's buffers use. <br>
+	 * Includes the vertex buffers and (if not shared) the index buffers,
+	 * doesn't include driver overhead or the uniform buffer.
+	 */
+	private long estimatedGpuMemoryInBytes = 0;
+	
 	/**
 	 * final since this whole object would need to be recreated
 	 * when the {@link AbstractDhApiRenderDefinition} is changed.
@@ -184,6 +191,12 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 		@Nullable ArrayList<ByteBuffer> opaqueIndexBuffers = useSingleIbo ? null : bufferContainer.createIndexBuffers(opaqueIndexCheckout, opaqueBuffers);
 		@Nullable ArrayList<ByteBuffer> transparentIndexBuffers = useSingleIbo ? null : bufferContainer.createIndexBuffers(transparentIndexCheckout, transparentBuffers);
 		@Nullable ArrayList<ByteBuffer> withoutSsaoIndexBuffers = useSingleIbo ? null : bufferContainer.createIndexBuffers(withoutSsaoIndexCheckout, withoutSsaoBuffers);
+		
+		// DistantEra: needed for memory bounded caching,
+		// must be calculated before uploading since that may move the buffer positions
+		bufferContainer.estimatedGpuMemoryInBytes =
+			remainingByteCount(opaqueBuffers) + remainingByteCount(transparentBuffers) + remainingByteCount(withoutSsaoBuffers)
+			+ remainingByteCount(opaqueIndexBuffers) + remainingByteCount(transparentIndexBuffers) + remainingByteCount(withoutSsaoIndexBuffers);
 		
 		//endregion
 		
@@ -474,6 +487,28 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 		int vertexCount = size / bytesPerVertex;
 		return vertexCount;
 	}
+	
+	private static long remainingByteCount(@Nullable ArrayList<ByteBuffer> buffers)
+	{
+		if (buffers == null)
+		{
+			return 0;
+		}
+		
+		long byteCount = 0;
+		for (int i = 0; i < buffers.size(); i++)
+		{
+			ByteBuffer buffer = buffers.get(i);
+			if (buffer != null)
+			{
+				byteCount += buffer.remaining();
+			}
+		}
+		return byteCount;
+	}
+	
+	/** DistantEra: roughly how much GPU memory this container's buffers use */
+	public long getEstimatedGpuMemoryInBytes() { return this.estimatedGpuMemoryInBytes; }
 	
 	/** can be used when debugging */
 	public boolean hasNonNullVbos() { return this.vboOpaqueWrappers != null || this.vboTransparentWrappers != null || this.vboWithoutSsaoWrappers != null; }

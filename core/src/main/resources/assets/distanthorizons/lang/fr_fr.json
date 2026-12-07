@@ -60,6 +60,8 @@
   "distanthorizons.config.client.advanced.graphics.quality.maxZoomQualityIncrease.@tooltip": "Combien de niveaux de détail supplémentaires le zoom peut ajouter au LOD.\nUn chiffre plus élevé permet aux zooms intenses d'afficher un terrain plus net,\nmais augmente la consommation mémoire et GPU en mode zoom.\n\nLa longue-vue nécessite 4 niveaux de détail pour atteindre sa qualité maximale.",
   "distanthorizons.config.client.advanced.graphics.quality.zoomQualityRetentionSeconds": "Conservation de la qualité du zoom (secondes)",
   "distanthorizons.config.client.advanced.graphics.quality.zoomQualityRetentionSeconds.@tooltip": "Nombre de secondes pendant lesquelles la qualité supplémentaire du zoom est conservée après avoir dézoomé. \nPermet de rezoomer rapidement sans attendre le rechargement des LOD. \n\n0 = abandonner la qualité supplémentaire immédiatement.",
+  "distanthorizons.config.client.advanced.graphics.quality.zoomQualityCacheSizeInMb": "Taille du cache des LOD zoomés (Mo)",
+  "distanthorizons.config.client.advanced.graphics.quality.zoomQualityCacheSizeInMb.@tooltip": "Quantité de mémoire GPU (en Mo) utilisable pour conserver les LOD zoomés \nrécemment abandonnés, afin de ne pas devoir les reconstruire \nen rezoomant sur la même zone. \n\n0 = désactiver ce cache.",
   "distanthorizons.config.client.advanced.graphics.quality.prioritizeZoomedLods": "Prioriser les LOD zoomés",
   "distanthorizons.config.client.advanced.graphics.quality.prioritizeZoomedLods.@tooltip": "Si cette option est activée, pendant un zoom, les LOD au centre de la vue zoomée \nsont chargés et générés avant le reste du monde.",
   "distanthorizons.config.client.advanced.graphics.quality.horizontalScale": "Échelle horizontale",

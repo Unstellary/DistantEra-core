@@ -286,6 +286,18 @@ public class Config
 						.build();
 
 					// DistantEra
+					public static ConfigEntry<Integer> zoomQualityCacheSizeInMb = new ConfigEntry.Builder<Integer>()
+						.setMinDefaultMax(0, 128, 2048)
+						.comment(""
+							+ "How much GPU memory (in MB) can be used to keep recently \n"
+							+ "dropped zoomed-in LODs, so they don't need to be rebuilt \n"
+							+ "when zooming back in on the same area. \n"
+							+ " \n"
+							+ "0 = disable this cache. \n"
+							+ "")
+						.build();
+
+					// DistantEra
 					public static ConfigEntry<Boolean> prioritizeZoomedLods = new ConfigEntry.Builder<Boolean>()
 						.set(true)
 						.comment(""

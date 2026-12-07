@@ -482,6 +482,70 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 	
 	
 	
+	//=====================//
+	// zoom buffer caching //
+	//=====================//
+	//region
+	
+	/**
+	 * DistantEra: removes this section's uploaded GPU buffers so they can be cached
+	 * instead of being freed when this section is closed. <br>
+	 * The caller becomes responsible for closing the returned container. <br><br>
+	 * 
+	 * Should only be called by the quad tree's tick thread (the only thread that starts uploads),
+	 * right before closing this section.
+	 * 
+	 * @return null if this section doesn't have up-to-date buffers 
+	 */
+	@Nullable
+	public LodBufferContainer tryDetachBuffersForCache()
+	{
+		// not synchronized since a running build holds this object's lock for a long time,
+		// the tick thread is the only thread that starts uploads, so no new upload can start here
+		if (this.gpuUploadInProgress()
+			|| this.renderDataDirty)
+		{
+			return null;
+		}
+		
+		LodBufferContainer container = this.renderBufferContainer;
+		if (container == null
+			|| !container.buffersUploaded)
+		{
+			return null;
+		}
+		
+		this.renderBufferContainer = null;
+		return container;
+	}
+	
+	/**
+	 * DistantEra: uses previously cached GPU buffers for this section instead of
+	 * re-building them from the database. <br>
+	 * Should only be called by the quad tree's tick thread.
+	 * 
+	 * @return true if the buffers are now owned by this section, 
+	 *          if false the caller is still responsible for closing them
+	 */
+	public boolean tryAdoptCachedBuffers(LodBufferContainer container)
+	{
+		if (container.pos != this.pos
+			|| !container.buffersUploaded
+			|| this.renderBufferContainer != null
+			|| this.gpuUploadInProgress())
+		{
+			return false;
+		}
+		
+		this.renderBufferContainer = container;
+		this.renderDataDirty = false;
+		return true;
+	}
+	
+	//endregion
+	
+	
+	
 	//==============//
 	// base methods //
 	//==============//
