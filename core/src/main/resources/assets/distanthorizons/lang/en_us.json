@@ -271,6 +271,33 @@
 
 
     
+  "key.categories.distanthorizons":
+    "Distant Horizons",
+  "key.distanthorizons.zoom":
+    "Zoom",
+  "distanthorizons.config.client.advanced.nativeZoom":
+    "Zoom",
+  "distanthorizons.config.client.advanced.nativeZoom.enableNativeZoom":
+    "Zoom Key",
+  "distanthorizons.config.client.advanced.nativeZoom.enableNativeZoom.@tooltip":
+    "Hold the zoom key (C by default, see Controls) to zoom in.\nLODs in the zoomed direction get a higher quality.\n\nDisabled automatically when another zoom mod is installed (Zoomify, OK Zoomer...).",
+  "distanthorizons.config.client.advanced.nativeZoom.zoomMagnification":
+    "Zoom Magnification",
+  "distanthorizons.config.client.advanced.nativeZoom.zoomMagnification.@tooltip":
+    "How much the view is magnified when the zoom key is pressed.\n4.0 shows things 4 times bigger.",
+  "distanthorizons.config.client.advanced.nativeZoom.scrollToAdjustZoom":
+    "Mouse Wheel Adjusts Zoom",
+  "distanthorizons.config.client.advanced.nativeZoom.scrollToAdjustZoom.@tooltip":
+    "While zooming, use the mouse wheel to zoom further in or out\n(the selected hotbar slot doesn't change).",
+  "distanthorizons.config.client.advanced.nativeZoom.smoothZoom":
+    "Smooth Zoom",
+  "distanthorizons.config.client.advanced.nativeZoom.smoothZoom.@tooltip":
+    "Smoothly animate the zoom instead of changing it instantly.",
+  "distanthorizons.config.client.advanced.nativeZoom.scaleMouseSensitivity":
+    "Scale Mouse Sensitivity",
+  "distanthorizons.config.client.advanced.nativeZoom.scaleMouseSensitivity.@tooltip":
+    "Lower the mouse sensitivity proportionally to the zoom\nso aiming stays precise.",
+
   "distanthorizons.config.client.advanced.graphics.fog.heightFog":
     "Height Fog Options",
      
