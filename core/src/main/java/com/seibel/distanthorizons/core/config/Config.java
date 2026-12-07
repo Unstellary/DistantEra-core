@@ -110,6 +110,48 @@ public class Config
 			public static ConfigUIComment advancedHeader = new ConfigUIComment.Builder().setParentConfigClass(Advanced.class).build();
 			
 			public static ConfigCategory graphics = new ConfigCategory.Builder().set(Graphics.class).build();
+			
+			// DistantEra: built-in zoom key
+			public static ConfigCategory nativeZoom = new ConfigCategory.Builder().set(NativeZoom.class).build();
+			
+			public static class NativeZoom
+			{
+				public static ConfigEntry<Boolean> enableNativeZoom = new ConfigEntry.Builder<Boolean>()
+					.set(true)
+					.comment(""
+						+ "Hold the zoom key (C by default, see Controls) to zoom in. \n"
+						+ "LODs in the zoomed direction get a higher quality. \n"
+						+ "\n"
+						+ "Disabled automatically when another zoom mod is installed (Zoomify, OK Zoomer...).")
+					.build();
+				
+				public static ConfigEntry<Double> zoomMagnification = new ConfigEntry.Builder<Double>()
+					.setMinDefaultMax(1.5, 4.0, 50.0)
+					.comment(""
+						+ "How much the view is magnified when the zoom key is pressed. \n"
+						+ "4.0 shows things 4 times bigger.")
+					.build();
+				
+				public static ConfigEntry<Boolean> scrollToAdjustZoom = new ConfigEntry.Builder<Boolean>()
+					.set(true)
+					.comment(""
+						+ "While zooming, use the mouse wheel to zoom further in or out \n"
+						+ "(the selected hotbar slot doesn't change).")
+					.build();
+				
+				public static ConfigEntry<Boolean> smoothZoom = new ConfigEntry.Builder<Boolean>()
+					.set(true)
+					.comment(""
+						+ "Smoothly animate the zoom instead of changing it instantly.")
+					.build();
+				
+				public static ConfigEntry<Boolean> scaleMouseSensitivity = new ConfigEntry.Builder<Boolean>()
+					.set(true)
+					.comment(""
+						+ "Lower the mouse sensitivity proportionally to the zoom \n"
+						+ "so aiming stays precise.")
+					.build();
+			}
 			public static ConfigCategory worldGenerator = new ConfigCategory.Builder().set(Common.WorldGenerator.class).setDestination("common.worldGenerator").build();
 			public static ConfigCategory multiplayer = new ConfigCategory.Builder().set(Multiplayer.class).build();
 			public static ConfigCategory server = new ConfigCategory.Builder().set(Server.class).setDestination("server").build();
