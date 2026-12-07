@@ -62,6 +62,12 @@ vec2 sampleMap(vec2 cameraRelativeXZ)
 
 float surfaceY(vec2 mapSample) { return uHeightMin + mapSample.g * uHeightRange; }
 
+/** 
+ * Coverage -> fog thickness. Partially covered areas (the edges of holes, sections fading in)
+ * stay mostly hidden, the fog only clears in the upper part of the range.
+ */
+float fogFromCoverage(float coverage) { return 1.0 - smoothstep(0.35, 1.0, coverage); }
+
 /**
  * Follows a view ray that didn't hit any LOD over the coverage map.
  * If it goes below the estimated terrain surface,
@@ -118,7 +124,7 @@ float marchHole(vec3 rayDir)
             }
 
             vec3 hitPos = rayDir * (high * invHorizontal);
-            return 1.0 - sampleMap(hitPos.xz).r;
+            return fogFromCoverage(sampleMap(hitPos.xz).r);
         }
 
         previousMarchDistance = marchDistance;
@@ -149,13 +155,23 @@ void main()
         // LOD pixel: fade it by how covered its area is,
         // this gives soft edges around holes and the fade-in over time
         vec3 pos = calcViewPosition(fragmentDepth);
-        fog = 1.0 - sampleMap(pos.xz).r;
+        vec2 mapSample = sampleMap(pos.xz);
+        fog = fogFromCoverage(mapSample.r);
+        
+        // only fog terrain: DH also draws things high above the ground (its clouds, beacons...)
+        // which would otherwise be fogged by the coverage of the ground below them
+        float heightAboveSurface = (uCameraY + pos.y) - surfaceY(mapSample);
+        fog *= 1.0 - smoothstep(16.0, 64.0, heightAboveSurface);
     }
     else
     {
         // nothing drawn: either the sky or a hole in the LODs
         vec3 rayDir = normalize(calcViewPosition(0.5));
         fog = marchHole(rayDir);
+        
+        // the heights inside holes are extrapolated, don't let them fog the sky:
+        // only rays near or below the horizon can be hiding missing terrain
+        fog *= 1.0 - smoothstep(0.02, 0.15, rayDir.y);
 
         // match the sky for rays pointing upward (mountains that haven't loaded)
         color = mix(uFogColor, uSkyColor, smoothstep(0.05, 0.5, rayDir.y));
