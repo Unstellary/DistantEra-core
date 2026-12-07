@@ -45,12 +45,15 @@ import java.awt.*;
  *     LOD pixels by their coverage and ray-marches the map for pixels DH didn't draw (the holes).</li>
  * </ol>
  *
- * Shader packs replace DH's post processing, so the fog is disabled while one is active.
+ * Shader packs replace DH's post processing and draw their own sky, so with a shader pack
+ * the pass isn't drawn into DH's framebuffer: the frame is kept and the loader calls
+ * {@link #renderOverShaderPack} once the pack's final pass is done.
+ * The fog then takes the color of the pack's sky.
  */
 public class MissingLodFogHandler
 {
 	public static final MissingLodFogHandler INSTANCE = new MissingLodFogHandler();
-	
+
 	private static final DhLogger LOGGER = new DhLoggerBuilder().maxCountPerSecond(1).build();
 	private static final IMinecraftRenderWrapper MC_RENDER = SingletonInjector.INSTANCE.get(IMinecraftRenderWrapper.class);
 	/** Delayed since this class may be loaded before the mod accessors are bound. */
@@ -58,50 +61,70 @@ public class MissingLodFogHandler
 	{
 		private static final IIrisAccessor IRIS = ModAccessorInjector.INSTANCE.get(IIrisAccessor.class);
 	}
-	
+
+	/** a frame kept for the shader pack pass older than this is ignored (game paused, DH not rendering...) */
+	private static final long MAX_SHADER_PACK_FRAME_AGE_NANOS = 250_000_000L;
+
 	private final MissingLodCoverageMap coverageMap = new MissingLodCoverageMap();
-	
-	
-	
+	private final MissingLodFogFrame frame = new MissingLodFogFrame();
+
+	/** set when a frame is waiting for {@link #renderOverShaderPack} */
+	private IDhMissingLodFogRenderer shaderPackFrameRenderer = null;
+
+
+
 	private MissingLodFogHandler() { }
-	
-	
-	
+
+
+
 	/** Called once per frame by the LOD renderer, after the far fade pass. */
 	public void render(RenderParam renderParams, Color fogColor)
 	{
+		if (DelayedAccessors.IRIS != null
+			&& DelayedAccessors.IRIS.isRenderingShadowPass())
+		{
+			// the fog only concerns what the camera sees,
+			// and the shadow pass may run after the camera pass: keep that pass' frame
+			return;
+		}
+		this.shaderPackFrameRenderer = null;
+
 		if (!Config.Client.Advanced.Graphics.Fog.MissingLodFog.enableMissingLodFog.get())
 		{
 			return;
 		}
-		
+
 		AbstractDhApiRenderDefinition renderDefinition = renderParams.renderDefinition;
 		if (!(renderDefinition instanceof IDhMissingLodFogRendererProvider))
 		{
 			// this backend doesn't support the fog (yet)
 			return;
 		}
-		
-		if (DelayedAccessors.IRIS != null
-			&& (DelayedAccessors.IRIS.isShaderPackInUse() || DelayedAccessors.IRIS.isRenderingShadowPass()))
+
+		boolean shaderPackInUse = false;
+		if (DelayedAccessors.IRIS != null)
 		{
-			// shader packs handle their own post processing
-			return;
+			shaderPackInUse = DelayedAccessors.IRIS.isShaderPackInUse();
+			if (shaderPackInUse
+				&& !Config.Client.Advanced.Graphics.Fog.MissingLodFog.applyWithShaderPacks.get())
+			{
+				return;
+			}
 		}
-		
+
 		if (MC_RENDER.isFogStateSpecial())
 		{
 			// underwater, blindness, etc. already hide everything
 			return;
 		}
-		
+
 		if (renderParams.renderBufferHandler == null
 			|| renderParams.clientLevelWrapper == null)
 		{
 			return;
 		}
-		
-		
+
+
 		try
 		{
 			this.coverageMap.update(
@@ -109,7 +132,7 @@ public class MissingLodFogHandler
 				renderParams.renderBufferHandler.lodQuadTree,
 				renderParams.exactCameraPosition.x, renderParams.exactCameraPosition.z,
 				System.nanoTime());
-			
+
 			float intensity = Config.Client.Advanced.Graphics.Fog.MissingLodFog.intensity.get();
 			if (!this.coverageMap.isAnyAreaMissing()
 				|| intensity <= 0.0f)
@@ -117,11 +140,22 @@ public class MissingLodFogHandler
 				// nothing to hide, skip the GPU pass
 				return;
 			}
-			
+
 			IDhMissingLodFogRenderer renderer = ((IDhMissingLodFogRendererProvider) renderDefinition).getMissingLodFogRenderer();
-			if (renderer != null)
+			if (renderer == null)
 			{
-				renderer.render(renderParams, this.coverageMap, fogColor, MC_RENDER.getSkyColor(), intensity);
+				return;
+			}
+
+			this.frame.set(renderParams, fogColor, MC_RENDER.getSkyColor(), intensity);
+			if (shaderPackInUse)
+			{
+				// drawn later, over the shader pack's final image
+				this.shaderPackFrameRenderer = renderer;
+			}
+			else
+			{
+				renderer.render(this.frame, this.coverageMap);
 			}
 		}
 		catch (Exception e)
@@ -130,5 +164,38 @@ public class MissingLodFogHandler
 			LOGGER.error("Unexpected error rendering the missing LOD fog: ["+e.getMessage()+"].", e);
 		}
 	}
-	
+
+	/**
+	 * Called by the loader on the render thread right after the level
+	 * (and the shader pack's final pass) has been rendered. Does nothing without a shader pack.
+	 *
+	 * @param targetFramebufferId Minecraft's main framebuffer
+	 * @param sceneDepthTextureId Minecraft's main depth texture
+	 */
+	public void renderOverShaderPack(int targetFramebufferId, int sceneDepthTextureId, int width, int height)
+	{
+		IDhMissingLodFogRenderer renderer = this.shaderPackFrameRenderer;
+		this.shaderPackFrameRenderer = null;
+		if (renderer == null)
+		{
+			return;
+		}
+
+		if (System.nanoTime() - this.frame.capturedNanos > MAX_SHADER_PACK_FRAME_AGE_NANOS
+			|| DelayedAccessors.IRIS == null
+			|| !DelayedAccessors.IRIS.isShaderPackInUse())
+		{
+			return;
+		}
+
+		try
+		{
+			renderer.renderOverShaderPack(this.frame, this.coverageMap, targetFramebufferId, sceneDepthTextureId, width, height);
+		}
+		catch (Exception e)
+		{
+			LOGGER.error("Unexpected error rendering the missing LOD fog over the shader pack: ["+e.getMessage()+"].", e);
+		}
+	}
+
 }

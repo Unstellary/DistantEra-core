@@ -276,7 +276,11 @@
   "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.enableMissingLodFog":
     "Fog Over Missing LODs",
   "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.enableMissingLodFog.@tooltip":
-    "Hides areas where LODs haven't been generated or loaded yet behind fog.\nThe fog fades away as the LODs arrive.\n\nDisabled automatically when a shader pack is in use.",
+    "Hides areas where LODs haven't been generated or loaded yet behind fog.\nThe fog fades away as the LODs arrive.\n\nSee \"Also With Shader Packs\" for shader packs.",
+  "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.applyWithShaderPacks":
+    "Also With Shader Packs",
+  "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.applyWithShaderPacks.@tooltip":
+    "Also draw the fog when a shader pack is in use.\nIt is drawn over the shader pack's final image\nand takes the color of its sky near the horizon.",
   "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.intensity":
     "Intensity",
   "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.intensity.@tooltip":

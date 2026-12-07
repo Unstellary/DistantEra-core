@@ -639,7 +639,15 @@ public class Config
 								+ "Should fog hide areas where LODs haven't been generated or loaded yet? \n"
 								+ "The fog fades away as the LODs arrive. \n"
 								+ "\n"
-								+ "Disabled automatically when a shader pack is in use.")
+								+ "See applyWithShaderPacks for shader packs.")
+							.build();
+
+						public static ConfigEntry<Boolean> applyWithShaderPacks = new ConfigEntry.Builder<Boolean>()
+							.set(true)
+							.comment(""
+								+ "Should the missing LOD fog also be drawn when a shader pack is in use? \n"
+								+ "It is then drawn over the shader pack's final image \n"
+								+ "and takes the color of the shader pack's sky near the horizon.")
 							.build();
 
 						public static ConfigEntry<Float> intensity = new ConfigEntry.Builder<Float>()
