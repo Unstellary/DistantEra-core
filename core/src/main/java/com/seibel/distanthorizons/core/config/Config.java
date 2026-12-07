@@ -530,6 +530,8 @@ public class Config
 						.build();
 					
 					public static ConfigCategory heightFog = new ConfigCategory.Builder().set(HeightFog.class).build();
+
+					public static ConfigCategory missingLodFog = new ConfigCategory.Builder().set(MissingLodFog.class).build();
 					
 					
 					
@@ -625,9 +627,45 @@ public class Config
 							.setMinDefaultMax(0.01f, 20.0f, 50.0f)
 							.comment("What is the height fog's density?")
 							.build();
-						
+
 					}
-					
+
+					// DistantEra: fog hiding areas where LODs haven't been generated/loaded yet
+					public static class MissingLodFog
+					{
+						public static ConfigEntry<Boolean> enableMissingLodFog = new ConfigEntry.Builder<Boolean>()
+							.set(true)
+							.comment(""
+								+ "Should fog hide areas where LODs haven't been generated or loaded yet? \n"
+								+ "The fog fades away as the LODs arrive. \n"
+								+ "\n"
+								+ "Disabled automatically when a shader pack is in use.")
+							.build();
+
+						public static ConfigEntry<Float> intensity = new ConfigEntry.Builder<Float>()
+							.setMinDefaultMax(0.0f, 1.0f, 1.0f)
+							.comment(""
+								+ "How opaque is the fog over missing LODs? \n"
+								+ "\n"
+								+ "0.0: invisible \n"
+								+ "1.0: fully opaque")
+							.build();
+
+						public static ConfigEntry<Float> fadeInSeconds = new ConfigEntry.Builder<Float>()
+							.setMinDefaultMax(0.0f, 1.5f, 10.0f)
+							.comment(""
+								+ "How many seconds the fog takes to clear once LODs have loaded. \n"
+								+ "0 clears the fog immediately.")
+							.build();
+
+						public static ConfigEntry<Integer> transitionWidth = new ConfigEntry.Builder<Integer>()
+							.setMinDefaultMax(0, 128, 1024)
+							.comment(""
+								+ "Width in blocks of the soft transition between LODs and the fog. \n"
+								+ "Larger values give smoother edges.")
+							.build();
+					}
+
 				}
 				
 				public static class NoiseTexture

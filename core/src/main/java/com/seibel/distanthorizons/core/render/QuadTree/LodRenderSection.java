@@ -24,6 +24,7 @@ import com.seibel.distanthorizons.api.enums.rendering.EDhApiTransparency;
 import com.seibel.distanthorizons.api.interfaces.render.renderDef.AbstractDhApiRenderDefinition;
 import com.seibel.distanthorizons.api.interfaces.render.renderDef.IDhApiDebugWireframeRenderer;
 import com.seibel.distanthorizons.coreapi.DependencyInjection.OverrideInjector;
+import com.seibel.distanthorizons.core.render.missingLodFog.SectionCoverageInfo;
 import com.seibel.distanthorizons.core.config.Config;
 import com.seibel.distanthorizons.core.dataObjects.fullData.sources.FullDataSourceV2;
 import com.seibel.distanthorizons.core.dataObjects.render.ColumnRenderSource;
@@ -94,6 +95,9 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 	
 	/** this reference is necessary so we can determine what VBO to render */
 	public volatile LodBufferContainer renderBufferContainer;
+	
+	/** DistantEra: which parts of this section have generated data, used by the missing LOD fog */
+	public volatile SectionCoverageInfo coverageInfo = null;
 	
 	
 	/** 
@@ -328,6 +332,11 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 				: this.fullDataSourceProvider.getAdjForDirection(finalPos, direction.opposite()))
 		{
 			ColumnRenderSource columnRenderSource = FullDataToRenderDataTransformer.transformFullDataToRenderSource(fullDataSource, this.clientLevelWrapper, renderDefinition);
+			if (direction == null)
+			{
+				// DistantEra: remember which parts of this section actually have data
+				this.coverageInfo = (fullDataSource != null) ? SectionCoverageInfo.create(fullDataSource, columnRenderSource) : SectionCoverageInfo.EMPTY;
+			}
 			return columnRenderSource;
 		}
 		catch (Exception e)

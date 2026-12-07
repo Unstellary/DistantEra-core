@@ -39,6 +39,7 @@ import com.seibel.distanthorizons.core.render.DhApiRenderProxy;
 import com.seibel.distanthorizons.core.render.DhBlockTextureAtlasUploadHandler;
 import com.seibel.distanthorizons.core.render.RenderBufferHandler;
 import com.seibel.distanthorizons.core.render.RenderParam;
+import com.seibel.distanthorizons.core.render.missingLodFog.MissingLodFogHandler;
 import com.seibel.distanthorizons.core.util.LodUtil;
 import com.seibel.distanthorizons.core.util.math.DhMat4f;
 import com.seibel.distanthorizons.core.util.math.DhVec3d;
@@ -321,7 +322,13 @@ public class LodRenderer implements IDebugRenderable
 					profiler.popPush("Fade Far Clip Fade");
 					farFadeRenderer.render(renderParams);
 				}
-				
+
+				// DistantEra: fog over areas that don't have LODs yet,
+				// after the far fade (which fills undrawn pixels with the sky)
+				// and before AA so the fog edges get anti-aliased too
+				profiler.popPush("Missing LOD Fog");
+				MissingLodFogHandler.INSTANCE.render(renderParams, fogRenderEventParam.getFogRenderParam().getFogColor());
+
 				// Anti-Aliasing
 				if (Config.Client.Advanced.Graphics.enableAntiAliasing.get()
 					&&

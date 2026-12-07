@@ -271,6 +271,25 @@
 
 
     
+  "distanthorizons.config.client.advanced.graphics.fog.missingLodFog":
+    "Missing LOD Fog",
+  "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.enableMissingLodFog":
+    "Fog Over Missing LODs",
+  "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.enableMissingLodFog.@tooltip":
+    "Hides areas where LODs haven't been generated or loaded yet behind fog.\nThe fog fades away as the LODs arrive.\n\nDisabled automatically when a shader pack is in use.",
+  "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.intensity":
+    "Intensity",
+  "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.intensity.@tooltip":
+    "How opaque is the fog over missing LODs?\n\n0.0: invisible\n1.0: fully opaque",
+  "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.fadeInSeconds":
+    "Fade Duration (seconds)",
+  "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.fadeInSeconds.@tooltip":
+    "How many seconds the fog takes to clear once LODs have loaded.\n0 clears the fog immediately.",
+  "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.transitionWidth":
+    "Transition Width (blocks)",
+  "distanthorizons.config.client.advanced.graphics.fog.missingLodFog.transitionWidth.@tooltip":
+    "Width in blocks of the soft transition between LODs and the fog.\nLarger values give smoother edges.",
+
   "distanthorizons.config.client.advanced.graphics.fog.heightFog":
     "Height Fog Options",
      
