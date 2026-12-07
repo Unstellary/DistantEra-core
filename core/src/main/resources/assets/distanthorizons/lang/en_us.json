@@ -512,6 +512,8 @@
     "Enable white world",
   "distanthorizons.config.client.advanced.debugging.enableWhiteWorld.@tooltip":
     "If enabled, vertex color will not be passed.\nUseful for debugging shaders.",
+  "distanthorizons.config.client.advanced.debugging.enableColorDebugCommand": "Color Debug Command",
+  "distanthorizons.config.client.advanced.debugging.enableColorDebugCommand.@tooltip": "If true the client command \"/distantera colors\" is available.\nIt lists the blocks whose LOD color or texture couldn't be read from their model\nand what was used instead (particle texture, map color or neutral gray).\n\nTakes effect when joining a world or server.",
   "distanthorizons.config.client.advanced.debugging.showOverlappingQuadErrors":
     "Show overlapping quad errors",
   "distanthorizons.config.client.advanced.debugging.showOverlappingQuadErrors.@tooltip":

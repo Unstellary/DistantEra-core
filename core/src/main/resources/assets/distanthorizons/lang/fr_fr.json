@@ -215,6 +215,8 @@
   "distanthorizons.config.client.advanced.debugging.enableDebugKeybindings.@tooltip": "Si activé, ces touches servent à activer et désactiver les états de débogage. \nF6 - Rendu des LOD\nF7 - Rend uniquement les LOD\nF8 - Passe d'un mode de débogage à l'autre",
   "distanthorizons.config.client.advanced.debugging.enableWhiteWorld": "Monde blanc",
   "distanthorizons.config.client.advanced.debugging.enableWhiteWorld.@tooltip": "Si activé, la couleur des polygones n’est pas rendue.\nUtile pour le débug de shaders.",
+  "distanthorizons.config.client.advanced.debugging.enableColorDebugCommand": "Commande de debug des couleurs",
+  "distanthorizons.config.client.advanced.debugging.enableColorDebugCommand.@tooltip": "Si activé, la commande client « /distantera colors » est disponible.\nElle liste les blocs dont la couleur ou la texture LOD n’a pas pu être lue dans leur modèle\net ce qui a été utilisé à la place (texture de particule, couleur de carte ou gris neutre).\n\nPrend effet en rejoignant un monde ou un serveur.",
   "distanthorizons.config.client.advanced.debugging.showOverlappingQuadErrors": "Montrer les erreurs de chevauchement",
   "distanthorizons.config.client.advanced.debugging.showOverlappingQuadErrors.@tooltip": "Si activé, le chevauchement des polygones apparaissent en rouge vif pour faciliter son identification.\nSi désactivé, les polygones sont rendus normalement.",
   "distanthorizons.config.client.advanced.debugging.logBufferGarbageCollection": "Log le buffer du garbage collector",

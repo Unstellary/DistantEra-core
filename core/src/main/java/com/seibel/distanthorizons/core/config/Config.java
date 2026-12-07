@@ -1112,6 +1112,17 @@ public class Config
 						+ "Stops vertex colors from being passed. \n"
 						+ "Useful for debugging shaders")
 					.build();
+
+				/** DistantEra */
+				public static ConfigEntry<Boolean> enableColorDebugCommand = new ConfigEntry.Builder<Boolean>()
+					.set(false)
+					.comment(""
+						+ "If true the client command \"/distantera colors\" is available. \n"
+						+ "It lists the blocks whose LOD color or texture couldn't be read from their model \n"
+						+ "and what was used instead (particle texture, map color or neutral gray). \n"
+						+ "\n"
+						+ "Takes effect when joining a world or server.")
+					.build();
 				
 				public static ConfigEntry<Boolean> lodOnlyMode = new ConfigEntry.Builder<Boolean>()
 					.set(false)
