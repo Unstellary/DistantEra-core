@@ -253,9 +253,11 @@ public class ZoomStateMachine
 				if (this.retainedCone == null
 					|| previousActive.step >= this.retainedCone.step)
 				{
+					// the grace period only restarts when the retained cone is replaced,
+					// otherwise repeated weaker zooms elsewhere could keep a strong cone forever
 					this.retainedCone = previousActive;
+					this.retainedUntilMs = nowMs + retentionMs;
 				}
-				this.retainedUntilMs = nowMs + retentionMs;
 			}
 
 			// the active cone already provides everything the retained one did

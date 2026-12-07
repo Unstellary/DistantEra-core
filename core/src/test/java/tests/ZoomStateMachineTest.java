@@ -178,9 +178,36 @@ public class ZoomStateMachineTest
 		Assert.assertNotNull(unzoomed.retainedCone);
 		Assert.assertEquals(8, unzoomed.retainedCone.step);
 
-		// the grace period is counted from the last decrease
-		Assert.assertTrue(update(machine, 1.0, 1.0, 0.0, 5_000, 5_047).isBoostingDetail());
-		Assert.assertFalse(update(machine, 1.0, 1.0, 0.0, 5_000, 5_048).isBoostingDetail());
+		// the grace period is counted from when the strongest cone was retained
+		Assert.assertTrue(update(machine, 1.0, 1.0, 0.0, 5_000, 5_015).isBoostingDetail());
+		Assert.assertFalse(update(machine, 1.0, 1.0, 0.0, 5_000, 5_016).isBoostingDetail());
+	}
+	
+	@Test
+	public void weakerZoomsDontExtendRetainedCone()
+	{
+		ZoomStateMachine machine = new ZoomStateMachine();
+		// strong zoom looking east, then un-zoom
+		update(machine, 16.0, 1.0, 0.0, 5_000, 0);
+		Assert.assertEquals(8, update(machine, 1.0, 1.0, 0.0, 5_000, 100).retainedCone.step);
+		
+		// repeated weak zooms looking north
+		for (long t = 1_000; t <= 4_000; t += 1_000)
+		{
+			Assert.assertEquals(2, update(machine, 2.0, 0.0, 1.0, 5_000, t).activeCone.step);
+			CameraZoom unzoomed = update(machine, 1.0, 0.0, 1.0, 5_000, t + 100);
+			Assert.assertEquals(8, unzoomed.retainedCone.step);
+		}
+		
+		// the strong cone still expires on time
+		update(machine, 2.0, 0.0, 1.0, 5_000, 5_000);
+		CameraZoom zoom = update(machine, 2.0, 0.0, 1.0, 5_000, 5_100);
+		Assert.assertNull(zoom.retainedCone);
+		Assert.assertEquals(2, zoom.activeCone.step);
+		
+		// once it's gone the weaker cone can be retained
+		CameraZoom unzoomed = update(machine, 1.0, 0.0, 1.0, 5_000, 5_200);
+		Assert.assertEquals(2, unzoomed.retainedCone.step);
 	}
 
 	@Test
