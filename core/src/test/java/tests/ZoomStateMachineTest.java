@@ -178,9 +178,36 @@ public class ZoomStateMachineTest
 		Assert.assertNotNull(unzoomed.retainedCone);
 		Assert.assertEquals(8, unzoomed.retainedCone.step);
 
-		// the grace period is counted from the last decrease
-		Assert.assertTrue(update(machine, 1.0, 1.0, 0.0, 5_000, 5_047).isBoostingDetail());
-		Assert.assertFalse(update(machine, 1.0, 1.0, 0.0, 5_000, 5_048).isBoostingDetail());
+		// the grace period is counted from when the strongest cone was retained
+		Assert.assertTrue(update(machine, 1.0, 1.0, 0.0, 5_000, 5_015).isBoostingDetail());
+		Assert.assertFalse(update(machine, 1.0, 1.0, 0.0, 5_000, 5_016).isBoostingDetail());
+	}
+	
+	@Test
+	public void weakerZoomsDontExtendRetainedCone()
+	{
+		ZoomStateMachine machine = new ZoomStateMachine();
+		// strong zoom looking east, then un-zoom
+		update(machine, 16.0, 1.0, 0.0, 5_000, 0);
+		Assert.assertEquals(8, update(machine, 1.0, 1.0, 0.0, 5_000, 100).retainedCone.step);
+		
+		// repeated weak zooms looking north
+		for (long t = 1_000; t <= 4_000; t += 1_000)
+		{
+			Assert.assertEquals(2, update(machine, 2.0, 0.0, 1.0, 5_000, t).activeCone.step);
+			CameraZoom unzoomed = update(machine, 1.0, 0.0, 1.0, 5_000, t + 100);
+			Assert.assertEquals(8, unzoomed.retainedCone.step);
+		}
+		
+		// the strong cone still expires on time
+		update(machine, 2.0, 0.0, 1.0, 5_000, 5_000);
+		CameraZoom zoom = update(machine, 2.0, 0.0, 1.0, 5_000, 5_100);
+		Assert.assertNull(zoom.retainedCone);
+		Assert.assertEquals(2, zoom.activeCone.step);
+		
+		// once it's gone the weaker cone can be retained
+		CameraZoom unzoomed = update(machine, 1.0, 0.0, 1.0, 5_000, 5_200);
+		Assert.assertEquals(2, unzoomed.retainedCone.step);
 	}
 
 	@Test
@@ -291,6 +318,20 @@ public class ZoomStateMachineTest
 		Assert.assertEquals(-5.0, zoom.getPriorityDistance(0, 0, 0, 100, 10, -5.0), 0.0001);
 	}
 
+	@Test
+	public void childrenRefinedForZoom()
+	{
+		// a node at section detail 9 is split because the zoomed expected detail is finer
+		
+		// without zoom the tree would want detail 9 (or 10): it's only split because of the zoom
+		Assert.assertTrue(CameraZoom.areChildrenRefinedForZoom(false, 9, 9));
+		Assert.assertTrue(CameraZoom.areChildrenRefinedForZoom(false, 9, 10));
+		// without zoom the tree would want detail 8: the node is split anyway (IE after teleporting closer)
+		Assert.assertFalse(CameraZoom.areChildrenRefinedForZoom(false, 9, 8));
+		// descendants of zoom-only nodes are zoom-only too
+		Assert.assertTrue(CameraZoom.areChildrenRefinedForZoom(true, 9, 8));
+	}
+	
 	@Test
 	public void sectionPriorityOrdering()
 	{

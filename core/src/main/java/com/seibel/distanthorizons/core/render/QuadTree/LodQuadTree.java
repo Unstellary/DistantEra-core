@@ -110,6 +110,11 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 	
 	private final AtomicBoolean requeueAllRetrievalTasksRef = new AtomicBoolean(false);
 	private final AtomicBoolean queueThreadRunningRef = new AtomicBoolean(false);
+	/**
+	 * DistantEra: set when {@link #close()} is called,
+	 * prevents ticks (and zoom buffer caching) from running after/while the tree is being closed.
+	 */
+	private volatile boolean closed = false;
 	
 	
 	/**
@@ -274,6 +279,11 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 		
 		
 		
+		if (this.closed)
+		{
+			return;
+		}
+		
 		// don't tick the tree if a modification is still going
 		if (this.treeTickLock.tryLock())
 		{
@@ -282,7 +292,11 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			
 			try
 			{
-				this.updateAllRenderSections(playerPos);
+				// DistantEra: the tree may have been closed while waiting for the lock
+				if (!this.closed)
+				{
+					this.updateAllRenderSections(playerPos);
+				}
 			}
 			catch (Exception e)
 			{
@@ -371,7 +385,7 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			LodUtil.assertTrue(rootNode != null, "All root nodes should have been created by this point.");
 			this.recursivelyUpdateRenderSectionNode(
 				playerPos, 
-				rootNode, null, rootNode, rootNode.sectionPos);
+				rootNode, null, rootNode, rootNode.sectionPos, false);
 		}
 		
 		//endregion
@@ -487,14 +501,14 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			// However, running this on this thread prevents infinitely growing lod-loading tasks.
 			// Due to the problems with infinitely growing tasks, we're going to run this method
 			// here instead of the render thread.
-			long nowMs = System.currentTimeMillis();
+			long nowMs = getZoomCacheTimeMs();
 			node.deleteAllChildren((childRenderSection) ->
 			{
 				if (childRenderSection != null)
 				{
 					childRenderSection.setRenderingEnabled(false);
 					// DistantEra: keep zoom LODs around in case the camera zooms back in
-					this.tryCacheZoomBuffers(childRenderSection, playerPos, nowMs);
+					this.tryCacheZoomBuffers(childRenderSection, nowMs);
 					childRenderSection.close();
 				}
 			});
@@ -609,7 +623,8 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 		@NotNull QuadNode<LodRenderSection> rootNode, 
 		@Nullable QuadNode<LodRenderSection> parentNode, 
 		@Nullable QuadNode<LodRenderSection> quadNode, 
-		long sectionPos // section pos is needed here since the quad node may be null
+		long sectionPos, // section pos is needed here since the quad node may be null
+		boolean refinedForZoom // DistantEra: true if this node only exists because of the camera zoom
 		)
 	{
 		//=====================//
@@ -639,6 +654,7 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			renderSection = new LodRenderSection(sectionPos, this, this.level, this.fullDataSourceProvider);
 			quadNode.setValue(sectionPos, renderSection);
 		}
+		renderSection.refinedForZoom = refinedForZoom;
 		
 		//endregion
 		
@@ -671,7 +687,18 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 		
 		if (DhSectionPos.getDetailLevel(quadNode.sectionPos) > expectedDetailLevel)
 		{
-			return this.onDetailLevelTooLow(playerPos, rootNode, quadNode);
+			// DistantEra: track which children only exist because of the zoom,
+			// only those are kept in the zoom buffer cache when they're dropped
+			boolean childrenRefinedForZoom = false;
+			if (this.lastTickZoom.isBoostingDetail())
+			{
+				byte unzoomedDetailLevel = this.calcExpectedDetailLevel(playerPos, quadNode.sectionPos, CameraZoom.NOT_ZOOMED);
+				unzoomedDetailLevel = (byte) Math.min(unzoomedDetailLevel, this.minRootRenderDetailLevel);
+				unzoomedDetailLevel += DhSectionPos.SECTION_MINIMUM_DETAIL_LEVEL;
+				childrenRefinedForZoom = CameraZoom.areChildrenRefinedForZoom(refinedForZoom, DhSectionPos.getDetailLevel(quadNode.sectionPos), unzoomedDetailLevel);
+			}
+			
+			return this.onDetailLevelTooLow(playerPos, rootNode, quadNode, childrenRefinedForZoom);
 		}
 		// the (expectedDetailLevel-1) fixes corners being cut out due to distance calculations using the LOD center 
 		else if (DhSectionPos.getDetailLevel(quadNode.sectionPos) == expectedDetailLevel 
@@ -702,7 +729,8 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 	private boolean onDetailLevelTooLow(
 		@NotNull DhBlockPos2D playerPos, 
 		@NotNull QuadNode<LodRenderSection> rootNode, 
-		@NotNull QuadNode<LodRenderSection> quadNode)
+		@NotNull QuadNode<LodRenderSection> quadNode,
+		boolean childrenRefinedForZoom)
 	{
 		// recursively update each child node
 		int childNodeRenderCount = 0;
@@ -713,7 +741,7 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			
 			boolean childCanRender = this.recursivelyUpdateRenderSectionNode(
 				playerPos,
-				rootNode, quadNode, childNode, childPos);
+				rootNode, quadNode, childNode, childPos, childrenRefinedForZoom);
 			if (childCanRender)
 			{
 				// node can be rendered
@@ -943,7 +971,7 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			return;
 		}
 		
-		this.zoomBufferCache.evictExpired(System.currentTimeMillis());
+		this.zoomBufferCache.evictExpired(getZoomCacheTimeMs());
 		// the tree no longer contains these positions,
 		// and any data changes for them wouldn't be tracked
 		this.zoomBufferCache.invalidateIf((long pos) -> !this.isSectionPosInBounds(pos));
@@ -953,22 +981,19 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 	 * DistantEra: moves the section's buffers into {@link #zoomBufferCache}
 	 * if the section is finer than what the tree would want without zooming.
 	 */
-	private void tryCacheZoomBuffers(LodRenderSection renderSection, DhBlockPos2D playerPos, long nowMs)
+	private void tryCacheZoomBuffers(LodRenderSection renderSection, long nowMs)
 	{
-		if (this.zoomBufferCache.getMaxTotalSize() <= 0)
+		if (this.closed
+			|| this.zoomBufferCache.getMaxTotalSize() <= 0)
 		{
+			// closing the section will free its buffers
 			return;
 		}
 		
-		// only cache sections that exist due to zooming,
-		// other dropped sections are unlikely to be needed again soon
-		// (same expected detail level calculation as the tree walk, minus the zoom)
-		byte unzoomedDetailLevel = this.calcExpectedDetailLevel(playerPos, renderSection.pos, CameraZoom.NOT_ZOOMED);
-		unzoomedDetailLevel = (byte) Math.min(unzoomedDetailLevel, this.minRootRenderDetailLevel);
-		unzoomedDetailLevel += DhSectionPos.SECTION_MINIMUM_DETAIL_LEVEL;
-		// the tree accepts both the expected detail level and one above it
-		boolean zoomBoosted = DhSectionPos.getDetailLevel(renderSection.pos) < unzoomedDetailLevel - 1;
-		if (!zoomBoosted)
+		// Only cache sections that exist due to zooming (flagged during the tree walk
+		// when they were last needed), other dropped sections
+		// (IE after teleporting or changing quality settings) are unlikely to be needed again soon.
+		if (!renderSection.refinedForZoom)
 		{
 			return;
 		}
@@ -981,6 +1006,9 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 		}
 	}
 	
+	/** DistantEra: monotonic time used for {@link #zoomBufferCache} ages, unaffected by system clock changes */
+	private static long getZoomCacheTimeMs() { return System.nanoTime() / 1_000_000L; }
+	
 	/** DistantEra: gives the section cached buffers for its position if any are present */
 	private void tryAdoptCachedZoomBuffers(LodRenderSection renderSection)
 	{
@@ -990,7 +1018,7 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			return;
 		}
 		
-		LodBufferContainer container = this.zoomBufferCache.take(renderSection.pos, System.currentTimeMillis());
+		LodBufferContainer container = this.zoomBufferCache.take(renderSection.pos, getZoomCacheTimeMs());
 		if (container == null)
 		{
 			return;
@@ -1612,10 +1640,10 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 		DEBUG_RENDERER.unregister(this, Config.Client.Advanced.Debugging.DebugWireframe.showQuadTreeRenderStatus);
 		Config.Common.WorldGenerator.generatorPlan.removeListener(this);
 		
-		this.fullDataRetrievalQueueThread.shutdownNow();
+		// DistantEra: stop ticks from caching more zoom LODs
+		this.closed = true;
 		
-		// DistantEra: free any cached zoom LODs (the GL deletion runs on the render thread)
-		this.zoomBufferCache.clear();
+		this.fullDataRetrievalQueueThread.shutdownNow();
 		
 		
 		ThreadPoolExecutor mainCleanupExecutor = ThreadPoolUtil.getCleanupExecutor();
@@ -1638,6 +1666,11 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 						quadNode.value = null;
 					}
 				}
+				
+				// DistantEra: free any cached zoom LODs (the GL deletion runs on the render thread).
+				// Done while holding the tick lock so a tick that was still running
+				// can't add new buffers to the cache after it was cleared.
+				this.zoomBufferCache.clear();
 			}
 			finally
 			{

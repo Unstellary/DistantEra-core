@@ -89,6 +89,12 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 	 */
 	public volatile boolean renderDataDirty = false;
 	public boolean queuedMissingSectionsForRetrieval = false;
+	/**
+	 * DistantEra: true if, the last time the quad tree walked to this section,
+	 * it only existed because the camera was zoomed in. <br>
+	 * Only accessed by the quad tree's tick thread.
+	 */
+	public boolean refinedForZoom = false;
 	
 	/** this reference is necessary so we can determine what VBO to render */
 	public volatile LodBufferContainer renderBufferContainer;
@@ -410,7 +416,10 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 			transparentBuffers,
 			withoutSsaoBuffers,
 			vertexFormat);
-		uploadFuture.whenComplete((bufferContainer, e) ->
+		// DistantEra: return the whenComplete future (not uploadFuture) so callers joining it
+		// only continue once renderBufferContainer has been swapped below,
+		// otherwise the build future could be cleared while the old container is still referenced
+		CompletableFuture<LodBufferContainer> swapFuture = uploadFuture.whenComplete((bufferContainer, e) ->
 		{
 			try
 			{
@@ -461,7 +470,7 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 			}
 		});
 		
-		return uploadFuture;
+		return swapFuture;
 	}
 	
 	//endregion render data uploading

@@ -225,7 +225,24 @@ public final class CameraZoom
 			DhSectionPos.getCenterBlockPosX(sectionPos), DhSectionPos.getCenterBlockPosZ(sectionPos), getSectionBlockRadius(sectionPos));
 	}
 	
-	/** 
+	/**
+	 * Used by the quad tree to know which sections only exist because of the zoom. <br>
+	 * Should only be called when a node is split (IE its detail level is lower than the zoomed expected detail level).
+	 *
+	 * @param parentRefinedForZoom true if the split node itself only exists because of the zoom
+	 * @param sectionDetailLevel the split node's section detail level
+	 * @param unzoomedExpectedDetailLevel the section detail level the tree would want for this node without any zoom
+	 * @return true if the node's children only exist because of the zoom
+	 */
+	public static boolean areChildrenRefinedForZoom(boolean parentRefinedForZoom, int sectionDetailLevel, int unzoomedExpectedDetailLevel)
+	{
+		// without zoom this node wouldn't be split
+		// (the tree only splits nodes coarser than the expected detail level)
+		return parentRefinedForZoom
+			|| sectionDetailLevel <= unzoomedExpectedDetailLevel;
+	}
+
+	/**
 	 * Half of the section's diagonal. <br>
 	 * Used so cone checks don't miss sections that only partially overlap the camera's view.
 	 */
