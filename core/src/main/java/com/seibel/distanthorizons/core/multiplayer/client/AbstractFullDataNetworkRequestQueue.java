@@ -19,6 +19,7 @@ import com.seibel.distanthorizons.core.network.messages.fullData.FullDataSourceR
 import com.seibel.distanthorizons.core.network.messages.fullData.FullDataSourceResponseMessage;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
 import com.seibel.distanthorizons.core.pos.DhSectionPos;
+import com.seibel.distanthorizons.core.render.CameraZoom;
 import com.seibel.distanthorizons.core.render.renderer.DebugWireframeHandler;
 import com.seibel.distanthorizons.core.render.renderer.IDebugRenderable;
 import com.seibel.distanthorizons.core.sql.dto.FullDataSourceV2DTO;
@@ -181,10 +182,15 @@ public abstract class AbstractFullDataNetworkRequestQueue implements IDebugRende
 	}
 	private void sendNextRequest(DhBlockPos2D targetPos)
 	{
+		// DistantEra: when zoomed in, positions visible through the zoomed camera
+		// are requested by their apparent distance
+		CameraZoom zoom = CameraZoom.get();
 		Map.Entry<Long, NetRequestTask> nearestMapEntry = this.waitingTasksBySectionPos
 			.entrySet().stream()
 			.filter(task -> task.getValue().networkDataSourceFuture == null)
-			.min(Comparator.comparingInt(mapEntry -> DhSectionPos.getChebyshevSignedBlockDistance(mapEntry.getKey(), targetPos)))
+			.min(Comparator.comparingDouble(mapEntry -> zoom.getSectionPriorityDistance(
+				mapEntry.getKey(), targetPos.x, targetPos.z,
+				DhSectionPos.getChebyshevSignedBlockDistance(mapEntry.getKey(), targetPos))))
 			.orElse(null);
 		
 		if (nearestMapEntry == null)

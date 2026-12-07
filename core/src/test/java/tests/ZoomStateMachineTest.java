@@ -19,6 +19,8 @@
 
 package tests;
 
+import com.seibel.distanthorizons.core.pos.DhSectionPos;
+import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
 import com.seibel.distanthorizons.core.render.CameraZoom;
 import com.seibel.distanthorizons.core.render.ZoomCone;
 import com.seibel.distanthorizons.core.render.ZoomStateMachine;
@@ -284,6 +286,36 @@ public class ZoomStateMachineTest
 		double farZoomed = zoom.getPriorityDistance(0, 0, 0, 3000, 10, 3000.0);
 		double closeBehind = zoom.getPriorityDistance(0, 0, 0, -1000, 10, 1000.0);
 		Assert.assertTrue(farZoomed < closeBehind);
+
+		// signed distances (origin inside the section) are kept as is
+		Assert.assertEquals(-5.0, zoom.getPriorityDistance(0, 0, 0, 100, 10, -5.0), 0.0001);
+	}
+
+	@Test
+	public void sectionPriorityOrdering()
+	{
+		ZoomCone cone = new ZoomCone(8, 16.0, CONE_TAN, 1.0, 0.0); // looking towards +X
+		CameraZoom zoom = new CameraZoom(cone, null, true);
+
+		// detail level 6 sections (64 blocks wide)
+		long nearSide = DhSectionPos.encode((byte) 6, 0, 5); // ~350 blocks to the side
+		long farAhead = DhSectionPos.encode((byte) 6, 60, 0); // ~3850 blocks ahead
+
+		double nearDist = DhSectionPos.getManhattanBlockDistance(nearSide, DhBlockPos2D.ZERO);
+		double farDist = DhSectionPos.getManhattanBlockDistance(farAhead, DhBlockPos2D.ZERO);
+		Assert.assertTrue(nearDist < farDist);
+
+		Assert.assertTrue(zoom.isSectionInActiveCone(farAhead, 0, 0));
+		Assert.assertFalse(zoom.isSectionInActiveCone(nearSide, 0, 0));
+
+		// the zoomed section is handled first
+		Assert.assertTrue(
+			zoom.getSectionPriorityDistance(farAhead, 0, 0, farDist)
+			< zoom.getSectionPriorityDistance(nearSide, 0, 0, nearDist));
+
+		// without zoom the normal order is kept
+		Assert.assertEquals(farDist, CameraZoom.NOT_ZOOMED.getSectionPriorityDistance(farAhead, 0, 0, farDist), 0.0001);
+		Assert.assertFalse(CameraZoom.NOT_ZOOMED.isSectionInActiveCone(farAhead, 0, 0));
 	}
 
 

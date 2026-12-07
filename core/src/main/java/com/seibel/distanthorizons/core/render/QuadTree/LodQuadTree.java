@@ -276,7 +276,8 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 
 		// DistantEra: the zoom state is written by the render thread,
 		// read it once so the whole tick uses the same state
-		this.lastTickZoom = CameraZoom.get();
+		CameraZoom zoom = CameraZoom.get();
+		this.lastTickZoom = zoom;
 		this.lastTickPlayerPos = playerPos;
 
 		
@@ -373,7 +374,7 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 		this.reloadQueuedSections();
 		
 		// loading is for sections that haven't rendered yet
-		this.loadQueuedSections(playerPos, this.tickNodeHolder.getLoadSections());
+		this.loadQueuedSections(playerPos, zoom, this.tickNodeHolder.getLoadSections());
 		
 		//endregion
 		
@@ -496,7 +497,7 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			this.queueThreadRunningRef.set(true); // don't run multiple threads at once
 			
 			// needs to be called outside the queue thread to prevent concurrency issues
-			ArrayList<QuadNode<LodRenderSection>> worldGenNodes = this.tickNodeHolder.getWorldGenNodesNearToFar(playerPos);
+			ArrayList<QuadNode<LodRenderSection>> worldGenNodes = this.tickNodeHolder.getWorldGenNodesNearToFar(playerPos, zoom);
 			
 			// running on a separate thread allows for faster loading
 			// of finished LODs
@@ -528,7 +529,7 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 					{
 						int missingPosCountBeforeQueuing = this.missingGenerationPosSet.size();
 						
-						this.startQueuedRetrievalTasks(playerPos);
+						this.startQueuedRetrievalTasks(playerPos, zoom);
 						
 						
 						boolean workRemaining = !this.missingGenerationPosSet.isEmpty();
@@ -829,11 +830,25 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 		}
 		this.sectionsToReload.addAll(positionsToRequeue);
 	}
-	private void loadQueuedSections(DhBlockPos2D playerPos, HashSet<LodRenderSection> nodesNeedingLoading)
+	private void loadQueuedSections(DhBlockPos2D playerPos, CameraZoom zoom, HashSet<LodRenderSection> nodesNeedingLoading)
 	{
 		ArrayList<LodRenderSection> loadSectionList = new ArrayList<>(nodesNeedingLoading);
+		boolean prioritizeZoom = zoom.shouldPrioritize();
 		loadSectionList.sort((LodRenderSection a, LodRenderSection b) ->
 		{
+			// DistantEra: when zoomed in, LODs visible through the zoomed camera first.
+			// Since the render loader runs tasks in the order they're submitted
+			// this makes the zoomed view sharpen before anything else loads.
+			if (prioritizeZoom)
+			{
+				boolean aInCone = zoom.isSectionInActiveCone(a.pos, playerPos.x, playerPos.z);
+				boolean bInCone = zoom.isSectionInActiveCone(b.pos, playerPos.x, playerPos.z);
+				if (aInCone != bInCone)
+				{
+					return aInCone ? -1 : 1;
+				}
+			}
+			
 			// lower-detail LODs first
 			byte aDetailLevel = DhSectionPos.getDetailLevel(a.pos);
 			byte bDetailLevel = DhSectionPos.getDetailLevel(b.pos);
@@ -845,6 +860,13 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			// closer LODs first
 			int aDist = DhSectionPos.getManhattanBlockDistance(a.pos, playerPos);
 			int bDist = DhSectionPos.getManhattanBlockDistance(b.pos, playerPos);
+			if (prioritizeZoom)
+			{
+				// DistantEra: closer to the center of the zoomed view first
+				double aPriority = zoom.getSectionPriorityDistance(a.pos, playerPos.x, playerPos.z, aDist);
+				double bPriority = zoom.getSectionPriorityDistance(b.pos, playerPos.x, playerPos.z, bDist);
+				return Double.compare(aPriority, bPriority);
+			}
 			return Integer.compare(aDist, bDist); // smaller numbers first
 		});
 		
@@ -869,15 +891,24 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 	//=================================//
 	//region world gen
 	
-	private void startQueuedRetrievalTasks(DhBlockPos2D playerPos)
+	private void startQueuedRetrievalTasks(DhBlockPos2D playerPos, CameraZoom zoom)
 	{
 		// sort the nodes from nearest to farthest
 		this.sortedMissingPosList.clear();
 		this.sortedMissingPosList.addAll(this.missingGenerationPosSet);
+		boolean prioritizeZoom = zoom.shouldPrioritize();
 		this.sortedMissingPosList.sort((posA, posB) ->
 		{
 			int aDist = DhSectionPos.getManhattanBlockDistance(posA, playerPos);
 			int bDist = DhSectionPos.getManhattanBlockDistance(posB, playerPos);
+			if (prioritizeZoom)
+			{
+				// DistantEra: positions visible through the zoomed camera
+				// are ordered by their apparent distance
+				double aPriority = zoom.getSectionPriorityDistance(posA, playerPos.x, playerPos.z, aDist);
+				double bPriority = zoom.getSectionPriorityDistance(posB, playerPos.x, playerPos.z, bDist);
+				return Double.compare(aPriority, bPriority);
+			}
 			return Integer.compare(aDist, bDist);
 		});
 		
@@ -1228,7 +1259,7 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 	{
 		// the radius (half diagonal) is needed so the zoom cone check doesn't
 		// miss sections that only partially overlap the camera's view
-		double sectionBlockRadius = getSectionBlockRadius(sectionPos);
+		double sectionBlockRadius = CameraZoom.getSectionBlockRadius(sectionPos);
 		return this.calcExpectedDetailLevel(playerPos, sectionPos, DhSectionPos.getCenterBlockPosX(sectionPos), DhSectionPos.getCenterBlockPosZ(sectionPos), sectionBlockRadius, zoom);
 	}
 
@@ -1259,9 +1290,6 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 
 		return this.calcDetailLevelFromDistance(blockDistance);
 	}
-
-	/** half of the section's diagonal */
-	private static double getSectionBlockRadius(long sectionPos) { return DhSectionPos.getBlockWidth(sectionPos) * (Math.sqrt(2.0) / 2.0); }
 	
 	private void updateDetailLevelVariables()
 	{

@@ -35,6 +35,7 @@ import com.seibel.distanthorizons.core.generation.tasks.DataSourceRetrievalTask;
 import com.seibel.distanthorizons.core.level.IDhServerLevel;
 import com.seibel.distanthorizons.core.logging.DhLoggerBuilder;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
+import com.seibel.distanthorizons.core.render.CameraZoom;
 import com.seibel.distanthorizons.core.pos.DhChunkPos;
 import com.seibel.distanthorizons.core.pos.DhSectionPos;
 import com.seibel.distanthorizons.core.config.Config;
@@ -293,6 +294,11 @@ public class WorldGenerationQueue implements IFullDataSourceRetrievalQueue, IDeb
 		}
 		
 		
+		// DistantEra: if the local player is zoomed in, 
+		// positions visible through the zoomed camera use their apparent distance.
+		// (on a dedicated server this is never zoomed)
+		CameraZoom zoom = CameraZoom.get();
+		
 		// find the closest task
 		TaskDistancePair closestTaskPair = this.waitingTaskByPos.reduceEntries(1024,
 			// get the target distance for each task
@@ -300,6 +306,7 @@ public class WorldGenerationQueue implements IFullDataSourceRetrievalQueue, IDeb
 			{ 
 				DataSourceRetrievalTask task = entry.getValue();
 				int distance = DhSectionPos.getCenterBlockPos(task.pos).chebyshevDist(targetPos);
+				distance = (int) zoom.getSectionPriorityDistance(task.pos, targetPos.x, targetPos.z, distance);
 				distance /= DhSectionPos.getDetailLevel(task.pos); // generate low detail LODs first 
 				return new TaskDistancePair(entry.getValue(), distance);
 			},

@@ -2,6 +2,7 @@ package com.seibel.distanthorizons.core.render.QuadTree;
 
 import com.seibel.distanthorizons.core.pos.DhSectionPos;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
+import com.seibel.distanthorizons.core.render.CameraZoom;
 import com.seibel.distanthorizons.core.util.objects.quadTree.QuadNode;
 
 import java.util.ArrayList;
@@ -119,9 +120,14 @@ public class QuadTreeTickNodeHolder
 		}
 	}
 	public ArrayList<QuadNode<LodRenderSection>> getEnableDeleteChildrenNodes() { return this.nodesToEnableDeleteChildrenList; }
-	public ArrayList<QuadNode<LodRenderSection>> getWorldGenNodesNearToFar(DhBlockPos2D centerPos) 
+	/** 
+	 * @param zoom DistantEra: if zoomed in, nodes visible through the zoomed camera 
+	 *             are ordered by their apparent distance instead of their real distance
+	 */
+	public ArrayList<QuadNode<LodRenderSection>> getWorldGenNodesNearToFar(DhBlockPos2D centerPos, CameraZoom zoom) 
 	{
 		this.quadNodeNearComparator.centerPos = centerPos;
+		this.quadNodeNearComparator.zoom = zoom;
 		this.nodesToEnableDeleteChildrenList.sort(this.quadNodeNearComparator);
 		
 		// this 
@@ -144,6 +150,7 @@ public class QuadTreeTickNodeHolder
 	private static class QuadNodeNearComparator implements Comparator<QuadNode<LodRenderSection>>
 	{
 		public DhBlockPos2D centerPos = DhBlockPos2D.ZERO;
+		public CameraZoom zoom = CameraZoom.NOT_ZOOMED;
 		
 		@Override
 		public int compare(QuadNode<LodRenderSection> nodeA, QuadNode<LodRenderSection> nodeB)
@@ -151,6 +158,15 @@ public class QuadTreeTickNodeHolder
 			// closer LODs first
 			int aDist = DhSectionPos.getManhattanBlockDistance(nodeA.sectionPos, this.centerPos);
 			int bDist = DhSectionPos.getManhattanBlockDistance(nodeB.sectionPos, this.centerPos);
+			
+			if (this.zoom.shouldPrioritize())
+			{
+				// DistantEra: LODs in the zoomed view first
+				double aPriority = this.zoom.getSectionPriorityDistance(nodeA.sectionPos, this.centerPos.x, this.centerPos.z, aDist);
+				double bPriority = this.zoom.getSectionPriorityDistance(nodeB.sectionPos, this.centerPos.x, this.centerPos.z, bDist);
+				return Double.compare(aPriority, bPriority);
+			}
+			
 			return Integer.compare(aDist, bDist); // smaller numbers first
 		}
 	}

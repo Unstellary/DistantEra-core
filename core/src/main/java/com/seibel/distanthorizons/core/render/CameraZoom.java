@@ -1,5 +1,6 @@
 package com.seibel.distanthorizons.core.render;
 
+import com.seibel.distanthorizons.core.pos.DhSectionPos;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -178,6 +179,9 @@ public final class CameraZoom
 		ZoomCone active = this.activeCone;
 		if (!this.prioritizeActiveCone
 			|| active == null
+			// signed distances can be negative when the origin is inside the section, 
+			// those should stay first
+			|| distance <= 0.0
 			|| !active.intersectsCircle(originX, originZ, circleCenterX, circleCenterZ, circleRadius))
 		{
 			return distance;
@@ -189,6 +193,43 @@ public final class CameraZoom
 
 		return (distance / active.magnification) * (1.0 + (ANGULAR_PRIORITY_WEIGHT * angularFraction));
 	}
+	
+	/** 
+	 * Same as {@link #getPriorityDistance(double, double, double, double, double, double)} 
+	 * but for a whole {@link DhSectionPos}. 
+	 */
+	public double getSectionPriorityDistance(long sectionPos, double originX, double originZ, double distance)
+	{
+		if (!this.shouldPrioritize())
+		{
+			// quick exit to skip the section math
+			return distance;
+		}
+		
+		return this.getPriorityDistance(
+			originX, originZ,
+			DhSectionPos.getCenterBlockPosX(sectionPos), DhSectionPos.getCenterBlockPosZ(sectionPos), getSectionBlockRadius(sectionPos),
+			distance);
+	}
+	
+	/** @return true if the given section intersects the active zoom cone */
+	public boolean isSectionInActiveCone(long sectionPos, double originX, double originZ)
+	{
+		if (this.activeCone == null)
+		{
+			return false;
+		}
+		
+		return this.isInActiveCone(
+			originX, originZ,
+			DhSectionPos.getCenterBlockPosX(sectionPos), DhSectionPos.getCenterBlockPosZ(sectionPos), getSectionBlockRadius(sectionPos));
+	}
+	
+	/** 
+	 * Half of the section's diagonal. <br>
+	 * Used so cone checks don't miss sections that only partially overlap the camera's view.
+	 */
+	public static double getSectionBlockRadius(long sectionPos) { return DhSectionPos.getBlockWidth(sectionPos) * (Math.sqrt(2.0) / 2.0); }
 
 	//endregion
 
