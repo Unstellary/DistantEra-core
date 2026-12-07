@@ -19,10 +19,6 @@
 
 package com.seibel.distanthorizons.core.render.missingLodFog;
 
-import com.seibel.distanthorizons.core.render.RenderParam;
-
-import java.awt.*;
-
 /**
  * DistantEra: backend specific part of the missing LOD fog
  * (uploading the coverage map and drawing the fog pass). <br>
@@ -34,9 +30,19 @@ public interface IDhMissingLodFogRenderer
 	 * Draws the fog into DH's active framebuffer.
 	 * Called after the far fade pass, before anti-aliasing and before DH's image is applied to Minecraft's.
 	 */
-	void render(RenderParam renderParams, MissingLodCoverageMap coverageMap, Color fogColor, Color skyColor, float intensity);
-	
+	void render(MissingLodFogFrame frame, MissingLodCoverageMap coverageMap);
+
+	/**
+	 * Draws the fog over the shader pack's final image, once the pack is done with the level. <br>
+	 * DH's depth texture still holds this frame's LODs at that point.
+	 *
+	 * @param targetFramebufferId Minecraft's main framebuffer, holding the shader pack's final image
+	 * @param sceneDepthTextureId Minecraft's main depth texture (vanilla terrain, entities, hand)
+	 */
+	void renderOverShaderPack(MissingLodFogFrame frame, MissingLodCoverageMap coverageMap,
+			int targetFramebufferId, int sceneDepthTextureId, int width, int height);
+
 	/** Frees any GPU resources. */
 	void free();
-	
+
 }
