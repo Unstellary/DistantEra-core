@@ -39,7 +39,6 @@ import com.seibel.distanthorizons.core.file.fullDatafile.V2.FullDataSourceProvid
 import com.seibel.distanthorizons.core.level.IDhClientLevel;
 import com.seibel.distanthorizons.core.logging.DhLogger;
 import com.seibel.distanthorizons.core.logging.DhLoggerBuilder;
-import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
 import com.seibel.distanthorizons.core.pos.DhSectionPos;
 import com.seibel.distanthorizons.core.render.renderer.DebugWireframeHandler;
 import com.seibel.distanthorizons.core.render.renderer.IDebugRenderable;
@@ -49,7 +48,6 @@ import com.seibel.distanthorizons.core.util.LodUtil;
 import com.seibel.distanthorizons.core.util.objects.pooling.PhantomArrayList.PhantomArrayListCheckout;
 import com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker;
 import com.seibel.distanthorizons.core.util.threading.ThreadPoolUtil;
-import com.seibel.distanthorizons.core.wrapperInterfaces.minecraft.IMinecraftClientWrapper;
 import com.seibel.distanthorizons.core.wrapperInterfaces.world.IClientLevelWrapper;
 import org.jetbrains.annotations.Nullable;
 
@@ -67,7 +65,6 @@ import java.util.concurrent.atomic.AtomicReference;
 public class LodRenderSection implements IDebugRenderable, AutoCloseable
 {
 	private static final DhLogger LOGGER = new DhLoggerBuilder().build();
-	private static final IMinecraftClientWrapper MC = SingletonInjector.INSTANCE.get(IMinecraftClientWrapper.class);
 	private static final DebugWireframeHandler DEBUG_RENDERER = SingletonInjector.INSTANCE.get(DebugWireframeHandler.class);
 	
 	
@@ -389,7 +386,10 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 	private boolean isAdjacentPosSameDetailLevel(EDhDirection direction)
 	{
 		long adjPos = DhSectionPos.getAdjacentPos(this.pos, direction);
-		byte detailLevel = this.quadTree.calcExpectedDetailLevel(new DhBlockPos2D(MC.getPlayerBlockPos()), adjPos);
+		// DistantEra: use the same position (camera or player, depending on the config) and zoom
+		// the tree was last ticked with, otherwise the result may not match the tree's actual
+		// detail levels (IE when using the camera position or zooming), causing seams between LODs
+		byte detailLevel = this.quadTree.calcExpectedDetailLevelForLastTick(adjPos);
 		detailLevel += DhSectionPos.SECTION_MINIMUM_DETAIL_LEVEL;
 		return detailLevel == DhSectionPos.getDetailLevel(this.pos);
 	}
@@ -486,6 +486,70 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 	public void setRenderingEnabled(boolean enabled) { this.renderingEnabled = enabled;}
 	
 	public boolean gpuUploadInProgress() { return this.getAndBuildRenderDataFutureRef.get() != null; }
+	
+	//endregion
+	
+	
+	
+	//=====================//
+	// zoom buffer caching //
+	//=====================//
+	//region
+	
+	/**
+	 * DistantEra: removes this section's uploaded GPU buffers so they can be cached
+	 * instead of being freed when this section is closed. <br>
+	 * The caller becomes responsible for closing the returned container. <br><br>
+	 * 
+	 * Should only be called by the quad tree's tick thread (the only thread that starts uploads),
+	 * right before closing this section.
+	 * 
+	 * @return null if this section doesn't have up-to-date buffers 
+	 */
+	@Nullable
+	public LodBufferContainer tryDetachBuffersForCache()
+	{
+		// not synchronized since a running build holds this object's lock for a long time,
+		// the tick thread is the only thread that starts uploads, so no new upload can start here
+		if (this.gpuUploadInProgress()
+			|| this.renderDataDirty)
+		{
+			return null;
+		}
+		
+		LodBufferContainer container = this.renderBufferContainer;
+		if (container == null
+			|| !container.buffersUploaded)
+		{
+			return null;
+		}
+		
+		this.renderBufferContainer = null;
+		return container;
+	}
+	
+	/**
+	 * DistantEra: uses previously cached GPU buffers for this section instead of
+	 * re-building them from the database. <br>
+	 * Should only be called by the quad tree's tick thread.
+	 * 
+	 * @return true if the buffers are now owned by this section, 
+	 *          if false the caller is still responsible for closing them
+	 */
+	public boolean tryAdoptCachedBuffers(LodBufferContainer container)
+	{
+		if (container.pos != this.pos
+			|| !container.buffersUploaded
+			|| this.renderBufferContainer != null
+			|| this.gpuUploadInProgress())
+		{
+			return false;
+		}
+		
+		this.renderBufferContainer = container;
+		this.renderDataDirty = false;
+		return true;
+	}
 	
 	//endregion
 	

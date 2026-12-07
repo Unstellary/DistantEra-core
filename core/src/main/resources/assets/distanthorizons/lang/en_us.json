@@ -139,6 +139,18 @@
     "Max Zoom Quality Increase",
   "distanthorizons.config.client.advanced.graphics.quality.maxZoomQualityIncrease.@tooltip":
     "How many detail levels zooming in can increase LOD quality by. \nHigher numbers allow stronger zooms to render crisper terrain, \nbut will increase memory and GPU usage while zoomed in. \n\nA vanilla spyglass needs 4 detail levels to reach its full quality.",
+  "distanthorizons.config.client.advanced.graphics.quality.zoomQualityRetentionSeconds":
+    "Zoom Quality Retention (seconds)",
+  "distanthorizons.config.client.advanced.graphics.quality.zoomQualityRetentionSeconds.@tooltip":
+    "How many seconds the extra zoom quality is kept after zooming out. \nThis lets you quickly zoom back in without waiting for LODs to reload. \n\n0 = drop the extra quality immediately.",
+  "distanthorizons.config.client.advanced.graphics.quality.zoomQualityCacheSizeInMb":
+    "Zoom LOD Cache Size (MB)",
+  "distanthorizons.config.client.advanced.graphics.quality.zoomQualityCacheSizeInMb.@tooltip":
+    "How much GPU memory (in MB) can be used to keep recently \ndropped zoomed-in LODs, so they don't need to be rebuilt \nwhen zooming back in on the same area. \n\n0 = disable this cache.",
+  "distanthorizons.config.client.advanced.graphics.quality.prioritizeZoomedLods":
+    "Prioritize Zoomed LODs",
+  "distanthorizons.config.client.advanced.graphics.quality.prioritizeZoomedLods.@tooltip":
+    "If true, while zoomed in, LODs in the middle of the zoomed view \nare loaded and generated before the rest of the world.",
   "distanthorizons.config.client.advanced.graphics.quality.horizontalScale":
     "Horizontal Scale",
   "distanthorizons.config.client.advanced.graphics.quality.horizontalScale.@tooltip":

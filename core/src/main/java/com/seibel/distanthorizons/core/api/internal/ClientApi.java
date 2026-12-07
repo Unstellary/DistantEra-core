@@ -32,7 +32,7 @@ import com.seibel.distanthorizons.core.logging.DhLoggerBuilder;
 import com.seibel.distanthorizons.core.logging.f3.F3Screen;
 import com.seibel.distanthorizons.core.network.messages.MessageRegistry;
 import com.seibel.distanthorizons.core.pos.DhChunkPos;
-import com.seibel.distanthorizons.core.render.CameraZoom;
+import com.seibel.distanthorizons.core.render.CameraZoomUpdater;
 import com.seibel.distanthorizons.core.render.DhApiRenderProxy;
 import com.seibel.distanthorizons.core.render.RenderParam;
 import com.seibel.distanthorizons.core.render.RenderThreadTaskHandler;
@@ -492,7 +492,7 @@ public class ClientApi
 					
 					if (updateCameraZoom)
 					{
-						CameraZoom.INSTANCE.update(RENDER_STATE);
+						CameraZoomUpdater.INSTANCE.update(RENDER_STATE);
 					}
 					
 					//endregion
