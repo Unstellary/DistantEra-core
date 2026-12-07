@@ -401,7 +401,10 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 			transparentBuffers,
 			withoutSsaoBuffers,
 			vertexFormat);
-		uploadFuture.whenComplete((bufferContainer, e) ->
+		// DistantEra: return the whenComplete future (not uploadFuture) so callers joining it
+		// only continue once renderBufferContainer has been swapped below,
+		// otherwise the build future could be cleared while the old container is still referenced
+		CompletableFuture<LodBufferContainer> swapFuture = uploadFuture.whenComplete((bufferContainer, e) ->
 		{
 			try
 			{
@@ -452,7 +455,7 @@ public class LodRenderSection implements IDebugRenderable, AutoCloseable
 			}
 		});
 		
-		return uploadFuture;
+		return swapFuture;
 	}
 	
 	//endregion render data uploading
