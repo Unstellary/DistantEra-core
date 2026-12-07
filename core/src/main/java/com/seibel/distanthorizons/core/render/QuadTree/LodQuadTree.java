@@ -129,6 +129,18 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 	private double detailDropOffDistanceUnit;
 	/** used to calculate when a detail drop will occur */
 	private double detailDropOffLogBase;
+
+	/**
+	 * DistantEra: the position the tree was last ticked with. <br>
+	 * Used so render data built between ticks uses the same
+	 * position as the tree itself (otherwise LOD borders may not line up).
+	 */
+	private volatile DhBlockPos2D lastTickPlayerPos;
+	/**
+	 * DistantEra: the zoom snapshot the tree was last ticked with. <br>
+	 * Read once per tick so the whole tick sees one consistent zoom state.
+	 */
+	private volatile CameraZoom lastTickZoom = CameraZoom.NOT_ZOOMED;
 	
 	/** the {@link DhSectionPos} that need to be retrieved/generated */
 	private final Set<Long> missingGenerationPosSet = Collections.newSetFromMap(new ConcurrentHashMap<>()); // concurrency is annoying but required due to needing to add/remove items in the world gen future
@@ -170,7 +182,8 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 		this.level = level;
 		this.fullDataSourceProvider = fullDataSourceProvider;
 		this.blockRenderDistanceDiameter = viewDiameterInBlocks;
-		
+		this.lastTickPlayerPos = new DhBlockPos2D(initialPlayerBlockX, initialPlayerBlockZ);
+
 		this.fullDataRetrievalQueueThread = ThreadUtil.makeSingleDaemonThreadPool("["+this.level.getLevelWrapper().getDimensionName()+"] LodQuadTree Data Retrieval Queue");
 		
 		IDhApiCustomRenderRegister genericObjectRenderer = this.level.getGenericRendererRegister();
@@ -260,7 +273,12 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 	{
 		// this data will be updated as we walk through the tree
 		this.tickNodeHolder.clear();
-		
+
+		// DistantEra: the zoom state is written by the render thread,
+		// read it once so the whole tick uses the same state
+		this.lastTickZoom = CameraZoom.get();
+		this.lastTickPlayerPos = playerPos;
+
 		
 		//===================//
 		// recenter the tree //
@@ -630,7 +648,8 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			// detail levels finer than their own distance alone would request.
 			// Rendering them at the finer level keeps the tree consistent and only
 			// affects a thin shell of sections around the zoom cone.
-			if (CameraZoom.INSTANCE.magnification > CameraZoom.NOT_ZOOMED_MAGNIFICATION)
+			// (this includes the zoom retained for a short time after un-zooming)
+			if (this.lastTickZoom.isBoostingDetail())
 			{
 				return this.onDesiredDetailLevel(quadNode, parentNode);
 			}
@@ -1195,39 +1214,54 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 	 * @return detail level of this section pos
 	 */
 	public byte calcExpectedDetailLevel(DhBlockPos2D playerPos, long sectionPos)
+	{ return this.calcExpectedDetailLevel(playerPos, sectionPos, this.lastTickZoom); }
+
+	/**
+	 * DistantEra: uses the position and zoom from the tree's last tick,
+	 * so callers outside the tick (IE render data building)
+	 * get the same detail levels the tree itself uses.
+	 */
+	public byte calcExpectedDetailLevelForLastTick(long sectionPos)
+	{ return this.calcExpectedDetailLevel(this.lastTickPlayerPos, sectionPos, this.lastTickZoom); }
+
+	public byte calcExpectedDetailLevel(DhBlockPos2D playerPos, long sectionPos, CameraZoom zoom)
 	{
 		// the radius (half diagonal) is needed so the zoom cone check doesn't
 		// miss sections that only partially overlap the camera's view
-		double sectionBlockRadius = DhSectionPos.getBlockWidth(sectionPos) * (Math.sqrt(2.0) / 2.0);
-		return this.calcExpectedDetailLevel(playerPos, sectionPos, DhSectionPos.getCenterBlockPosX(sectionPos), DhSectionPos.getCenterBlockPosZ(sectionPos), sectionBlockRadius);
+		double sectionBlockRadius = getSectionBlockRadius(sectionPos);
+		return this.calcExpectedDetailLevel(playerPos, sectionPos, DhSectionPos.getCenterBlockPosX(sectionPos), DhSectionPos.getCenterBlockPosZ(sectionPos), sectionBlockRadius, zoom);
 	}
-	
+
 	public byte calcExpectedDetailLevel(DhBlockPos2D playerPos, int targetBlockPosX, int targetBlockPosZ)
-	{ return this.calcExpectedDetailLevel(playerPos, DhSectionPos.encodeContaining(DhSectionPos.SECTION_BLOCK_DETAIL_LEVEL, new DhBlockPos(targetBlockPosX, 0, targetBlockPosZ)), targetBlockPosX, targetBlockPosZ, 0.0); }
-	
-	private byte calcExpectedDetailLevel(DhBlockPos2D playerPos, long targetSectionPos, int targetBlockPosX, int targetBlockPosZ, double targetBlockRadius)
+	{ return this.calcExpectedDetailLevel(playerPos, DhSectionPos.encodeContaining(DhSectionPos.SECTION_BLOCK_DETAIL_LEVEL, new DhBlockPos(targetBlockPosX, 0, targetBlockPosZ)), targetBlockPosX, targetBlockPosZ, 0.0, this.lastTickZoom); }
+
+	private byte calcExpectedDetailLevel(DhBlockPos2D playerPos, long targetSectionPos, int targetBlockPosX, int targetBlockPosZ, double targetBlockRadius, CameraZoom zoom)
 	{
 		double blockDistance = playerPos.dist(targetBlockPosX, targetBlockPosZ);
-		
+
 		// Don't allow zooming for LODs that will be missing child nodes.
 		// Doing so will cause holes/missing LODs.
 		boolean allowZooming = DhSectionPos.getDetailLevel(targetSectionPos) < FullDataUpdatePropagatorV2.HIGHEST_DOWNSAMPLE_DETAIL_LEVEL;
-		if (allowZooming)
+		if (allowZooming
+			&& zoom.isBoostingDetail())
 		{
 			// LODs visible through a zoomed in camera appear closer than they actually are,
 			// using the magnified distance gives them the detail they'd have if the player walked up to them
-			if (CameraZoom.INSTANCE.magnification > CameraZoom.NOT_ZOOMED_MAGNIFICATION
-				&& CameraZoom.INSTANCE.coneIntersectsCircle(playerPos.x, playerPos.z, targetBlockPosX, targetBlockPosZ, targetBlockRadius))
+			double magnification = zoom.getDetailMagnification(playerPos.x, playerPos.z, targetBlockPosX, targetBlockPosZ, targetBlockRadius);
+			if (magnification > CameraZoom.NOT_ZOOMED_MAGNIFICATION)
 			{
-				blockDistance /= CameraZoom.INSTANCE.magnification;
-				
+				blockDistance /= magnification;
+
 				EDhApiMaxHorizontalResolution maxHorizontalResolution = Config.Client.Advanced.Graphics.Quality.maxHorizontalResolution.get();
 				return this.calcDetailLevelFromDistance(blockDistance, maxHorizontalResolution.detailLevel);
 			}
 		}
-		
+
 		return this.calcDetailLevelFromDistance(blockDistance);
 	}
+
+	/** half of the section's diagonal */
+	private static double getSectionBlockRadius(long sectionPos) { return DhSectionPos.getBlockWidth(sectionPos) * (Math.sqrt(2.0) / 2.0); }
 	
 	private void updateDetailLevelVariables()
 	{

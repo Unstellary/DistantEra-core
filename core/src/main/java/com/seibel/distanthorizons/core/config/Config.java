@@ -273,7 +273,27 @@ public class Config
 							+ "A vanilla spyglass needs 4 detail levels to reach its full quality. \n"
 							+ "")
 						.build();
-					
+
+					// DistantEra
+					public static ConfigEntry<Integer> zoomQualityRetentionSeconds = new ConfigEntry.Builder<Integer>()
+						.setMinDefaultMax(0, 5, 60)
+						.comment(""
+							+ "How many seconds the extra zoom quality is kept after zooming out. \n"
+							+ "This lets you quickly zoom back in without waiting for LODs to reload. \n"
+							+ " \n"
+							+ "0 = drop the extra quality immediately. \n"
+							+ "")
+						.build();
+
+					// DistantEra
+					public static ConfigEntry<Boolean> prioritizeZoomedLods = new ConfigEntry.Builder<Boolean>()
+						.set(true)
+						.comment(""
+							+ "If true, while zoomed in, LODs in the middle of the zoomed view \n"
+							+ "are loaded and generated before the rest of the world. \n"
+							+ "")
+						.build();
+
 					public static ConfigUISpacer qualitySpacer = new ConfigUISpacer.Builder().build();
 					
 					public static ConfigEntry<EDhApiTransparency> transparency = new ConfigEntry.Builder<EDhApiTransparency>()
