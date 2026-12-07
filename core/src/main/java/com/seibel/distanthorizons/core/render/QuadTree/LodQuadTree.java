@@ -501,7 +501,7 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			// However, running this on this thread prevents infinitely growing lod-loading tasks.
 			// Due to the problems with infinitely growing tasks, we're going to run this method
 			// here instead of the render thread.
-			long nowMs = System.currentTimeMillis();
+			long nowMs = getZoomCacheTimeMs();
 			node.deleteAllChildren((childRenderSection) ->
 			{
 				if (childRenderSection != null)
@@ -957,7 +957,7 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			return;
 		}
 		
-		this.zoomBufferCache.evictExpired(System.currentTimeMillis());
+		this.zoomBufferCache.evictExpired(getZoomCacheTimeMs());
 		// the tree no longer contains these positions,
 		// and any data changes for them wouldn't be tracked
 		this.zoomBufferCache.invalidateIf((long pos) -> !this.isSectionPosInBounds(pos));
@@ -997,6 +997,9 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 		}
 	}
 	
+	/** DistantEra: monotonic time used for {@link #zoomBufferCache} ages, unaffected by system clock changes */
+	private static long getZoomCacheTimeMs() { return System.nanoTime() / 1_000_000L; }
+	
 	/** DistantEra: gives the section cached buffers for its position if any are present */
 	private void tryAdoptCachedZoomBuffers(LodRenderSection renderSection)
 	{
@@ -1006,7 +1009,7 @@ public class LodQuadTree extends QuadTree<LodRenderSection> implements IDebugRen
 			return;
 		}
 		
-		LodBufferContainer container = this.zoomBufferCache.take(renderSection.pos, System.currentTimeMillis());
+		LodBufferContainer container = this.zoomBufferCache.take(renderSection.pos, getZoomCacheTimeMs());
 		if (container == null)
 		{
 			return;

@@ -87,7 +87,8 @@ public class CameraZoomUpdater
 		int maxDetailLevelIncrease = Config.Client.Advanced.Graphics.Quality.maxZoomQualityIncrease.get();
 		long retentionMs = Config.Client.Advanced.Graphics.Quality.zoomQualityRetentionSeconds.get() * 1_000L;
 		boolean prioritize = Config.Client.Advanced.Graphics.Quality.prioritizeZoomedLods.get();
-		long nowMs = System.currentTimeMillis();
+		// monotonic clock, unaffected by system clock changes
+		long nowMs = System.nanoTime() / 1_000_000L;
 
 
 
