@@ -38,7 +38,7 @@ layout (std140) uniform occlusionUniformBlock
     int uCommandRowCount;
 };
 
-// box min and first quad, box max and quad count, section corner and quad list
+// box min and first quad, box max and quad count, section corner and quad list, first vertex
 uniform isamplerBuffer uGroupTable;
 uniform usamplerBuffer uPreviousVisibleCommands;
 
@@ -271,6 +271,7 @@ void main()
     ivec4 boxMinAndFirstQuad = texelFetch(uGroupTable, tableIndex);
     ivec4 boxMaxAndQuadCount = texelFetch(uGroupTable, tableIndex + 1);
     ivec4 sectionCornerAndQuadList = texelFetch(uGroupTable, tableIndex + 2);
+    int firstVertex = texelFetch(uGroupTable, tableIndex + 3).x;
     int quadCount = boxMaxAndQuadCount.w;
     
     bool visible = false;
@@ -305,6 +306,11 @@ void main()
     else if (commandInt == 2)
     {
         commandValue = uint(boxMinAndFirstQuad.w * 6);
+        newlyVisibleCommandValue = commandValue;
+    }
+    else if (commandInt == 3)
+    {
+        commandValue = uint(firstVertex);
         newlyVisibleCommandValue = commandValue;
     }
     vVisibleCommandValue = commandValue;

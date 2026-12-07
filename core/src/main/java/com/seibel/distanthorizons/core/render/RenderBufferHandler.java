@@ -19,6 +19,7 @@
 
 package com.seibel.distanthorizons.core.render;
 
+import com.seibel.distanthorizons.api.enums.config.EDhApiDepthDirection;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.interfaces.override.rendering.IDhApiCullingFrustum;
 import com.seibel.distanthorizons.api.interfaces.override.rendering.IDhApiShadowCullingFrustum;
@@ -186,6 +187,11 @@ public class RenderBufferHandler implements AutoCloseable
 			enableFrustumCulling = !Config.Client.Advanced.Graphics.Culling.disableFrustumCulling.get();
 			frustum = DhApi.overrides.get(IDhApiCullingFrustum.class);
 		}
+		// occlusion culling draws whole regions
+		boolean cullWholeRegions = !isShadowPass
+			&& Config.Client.Advanced.Graphics.Experimental.occlusionCulling.get()
+			// the culler only reads reverse Z depth
+			&& (renderParams.renderDefinition.getDepthDirection() == EDhApiDepthDirection.REVERSE_Z);
 		
 		
 		// update the frustum if necessary
@@ -243,10 +249,11 @@ public class RenderBufferHandler implements AutoCloseable
 			{
 				if (enableFrustumCulling)
 				{
-					int blockMinX = DhSectionPos.getMinCornerBlockX(renderSection.pos);
-					int blockMinZ = DhSectionPos.getMinCornerBlockZ(renderSection.pos);
-					int blockWidth = DhSectionPos.getBlockWidth(renderSection.pos);
-					byte detailLevel = DhSectionPos.getDetailLevel(renderSection.pos);
+					long cullingPos = cullWholeRegions ? LodBufferContainer.getRegionPos(renderSection.pos) : renderSection.pos;
+					int blockMinX = DhSectionPos.getMinCornerBlockX(cullingPos);
+					int blockMinZ = DhSectionPos.getMinCornerBlockZ(cullingPos);
+					int blockWidth = DhSectionPos.getBlockWidth(cullingPos);
+					byte detailLevel = DhSectionPos.getDetailLevel(cullingPos);
 					if (!frustum.intersects(blockMinX, blockMinZ, blockWidth, detailLevel))
 					{
 						if (isShadowPass)

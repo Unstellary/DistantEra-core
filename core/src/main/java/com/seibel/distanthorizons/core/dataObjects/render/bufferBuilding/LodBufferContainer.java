@@ -30,6 +30,7 @@ import com.seibel.distanthorizons.core.logging.DhLoggerBuilder;
 import com.seibel.distanthorizons.core.pos.DhSectionPos;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos;
 import com.seibel.distanthorizons.core.render.RenderThreadTaskHandler;
+import com.seibel.distanthorizons.core.render.renderer.AbstractSectionVertexBuffer;
 import com.seibel.distanthorizons.core.util.ExceptionUtil;
 import com.seibel.distanthorizons.core.util.objects.pooling.PhantomArrayList.PhantomArrayListCheckout;
 import com.seibel.distanthorizons.core.util.objects.pooling.PhantomArrayList.PhantomArrayListPool;
@@ -58,10 +59,19 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 	
 	public static final PhantomArrayListPool ARRAY_LIST_POOL = new PhantomArrayListPool("LodBufferContainer");
 	
+	/** regions are 4 sections wide */
+	private static final byte REGION_DETAIL_LEVEL_OFFSET = 2;
+	/** vertex positions relative to the corner have to fit in a short */
+	private static final byte MAX_REGION_DETAIL_LEVEL = 14;
+	
 	
 	/** the position closest to minimum X/Z infinity and the level's lowest Y */
 	public final DhApiVec3i minCornerBlockPos;
 	public final long pos;
+	/** nearby sections share a region */
+	public final long regionPos;
+	/** DH's own LOD vertices are relative to this */
+	public final DhApiVec3i regionCornerBlockPos;
 	private final EDhApiTerrainVertexFormat vertexFormat;
 	
 	public boolean buffersUploaded = false;
@@ -76,11 +86,6 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 	private IDhApiVertexBufferWrapper[] vboTransparentWrappers;
 	private IDhApiVertexBufferWrapper[] vboWithoutSsaoWrappers;
 	
-	// one list of groups per buffer
-	public final ArrayList<ArrayList<BufferQuadGroup>> opaqueQuadGroupsByBuffer;
-	public final ArrayList<ArrayList<BufferQuadGroup>> transparentQuadGroupsByBuffer;
-	public final ArrayList<ArrayList<BufferQuadGroup>> withoutSsaoQuadGroupsByBuffer;
-	
 	private final IDhApiTerrainContainerUniformBufferWrapper uniformContainer;
 	
 	
@@ -90,18 +95,22 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 	//==============//
 	//region
 	
+	/** 4x4 sections, fewer at the widest detail levels */
+	public static long getRegionPos(long sectionPos)
+	{
+		byte detailLevel = DhSectionPos.getDetailLevel(sectionPos);
+		byte regionDetailLevel = (byte) Math.max(detailLevel, Math.min(detailLevel + REGION_DETAIL_LEVEL_OFFSET, MAX_REGION_DETAIL_LEVEL));
+		return DhSectionPos.convertToDetailLevel(sectionPos, regionDetailLevel);
+	}
+	
 	private LodBufferContainer(
-		long pos, DhBlockPos minCornerBlockPos, EDhApiTerrainVertexFormat vertexFormat,
-		ArrayList<ArrayList<BufferQuadGroup>> opaqueQuadGroupsByBuffer,
-		ArrayList<ArrayList<BufferQuadGroup>> transparentQuadGroupsByBuffer,
-		ArrayList<ArrayList<BufferQuadGroup>> withoutSsaoQuadGroupsByBuffer)
+		long pos, DhBlockPos minCornerBlockPos, EDhApiTerrainVertexFormat vertexFormat)
 	{
 		this.pos = pos;
 		this.minCornerBlockPos = new DhApiVec3i(minCornerBlockPos.getX(), minCornerBlockPos.getY(), minCornerBlockPos.getZ());
+		this.regionPos = getRegionPos(pos);
+		this.regionCornerBlockPos = new DhApiVec3i(DhSectionPos.getMinCornerBlockX(this.regionPos), minCornerBlockPos.getY(), DhSectionPos.getMinCornerBlockZ(this.regionPos));
 		this.vertexFormat = vertexFormat;
-		this.opaqueQuadGroupsByBuffer = opaqueQuadGroupsByBuffer;
-		this.transparentQuadGroupsByBuffer = transparentQuadGroupsByBuffer;
-		this.withoutSsaoQuadGroupsByBuffer = withoutSsaoQuadGroupsByBuffer;
 		this.vboOpaqueWrappers = new IDhApiVertexBufferWrapper[0];
 		this.vboTransparentWrappers = new IDhApiVertexBufferWrapper[0];
 		this.vboWithoutSsaoWrappers = new IDhApiVertexBufferWrapper[0];
@@ -175,7 +184,7 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 			DhSectionPos.getMinCornerBlockX(pos),
 			clientLevelWrapper.getMinHeight(),
 			DhSectionPos.getMinCornerBlockZ(pos));
-		LodBufferContainer bufferContainer = new LodBufferContainer(pos, minCornerBlockPos, vertexFormat, opaqueQuadGroupsByBuffer, transparentQuadGroupsByBuffer, withoutSsaoQuadGroupsByBuffer);
+		LodBufferContainer bufferContainer = new LodBufferContainer(pos, minCornerBlockPos, vertexFormat);
 		
 		// update arrays to contain buffers
 		bufferContainer.vboOpaqueWrappers = resizeWrapperArray(bufferContainer.vboOpaqueWrappers, opaqueBuffers.size());
@@ -221,9 +230,9 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 					throw new InterruptedException();
 				}
 				
-				createBufferWrappers(bufferContainer.renderDef, bufferContainer.vboOpaqueWrappers, opaqueBuffers);
-				createBufferWrappers(bufferContainer.renderDef, bufferContainer.vboTransparentWrappers, transparentBuffers);
-				createBufferWrappers(bufferContainer.renderDef, bufferContainer.vboWithoutSsaoWrappers, withoutSsaoBuffers);
+				createBufferWrappers(bufferContainer, bufferContainer.vboOpaqueWrappers, opaqueBuffers, opaqueQuadGroupsByBuffer);
+				createBufferWrappers(bufferContainer, bufferContainer.vboTransparentWrappers, transparentBuffers, transparentQuadGroupsByBuffer);
+				createBufferWrappers(bufferContainer, bufferContainer.vboWithoutSsaoWrappers, withoutSsaoBuffers, withoutSsaoQuadGroupsByBuffer);
 				
 				createFuture.complete(null);
 			}
@@ -336,9 +345,10 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 	}
 	
 	private static void createBufferWrappers(
-		AbstractDhApiRenderDefinition renderDef,
+		LodBufferContainer bufferContainer,
 		IDhApiVertexBufferWrapper[] vboWrappers, 
-		ArrayList<ByteBuffer> vertexBuffers)
+		ArrayList<ByteBuffer> vertexBuffers,
+		ArrayList<ArrayList<BufferQuadGroup>> quadGroupsByBuffer)
 	{
 		for (int i = 0; i < vertexBuffers.size(); i++)
 		{
@@ -349,7 +359,12 @@ public class LodBufferContainer implements IDhApiTerrainBufferContainer, AutoClo
 			
 			if (vboWrappers[i] == null)
 			{
-				vboWrappers[i] = renderDef.createVboWrapper("distantHorizons:TerrainRenderer");
+				vboWrappers[i] = bufferContainer.renderDef.createVboWrapper("distantHorizons:TerrainRenderer");
+				// render definitions from other mods have their own buffers
+				if (vboWrappers[i] instanceof AbstractSectionVertexBuffer)
+				{
+					((AbstractSectionVertexBuffer<?>) vboWrappers[i]).setRegion(bufferContainer.regionPos, bufferContainer.minCornerBlockPos, quadGroupsByBuffer.get(i));
+				}
 			}
 		}
 	}
