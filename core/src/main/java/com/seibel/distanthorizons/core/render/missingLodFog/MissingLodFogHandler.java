@@ -26,6 +26,7 @@ import com.seibel.distanthorizons.core.dependencyInjection.SingletonInjector;
 import com.seibel.distanthorizons.core.logging.DhLogger;
 import com.seibel.distanthorizons.core.logging.DhLoggerBuilder;
 import com.seibel.distanthorizons.core.render.RenderParam;
+import com.seibel.distanthorizons.core.util.LodUtil;
 import com.seibel.distanthorizons.core.wrapperInterfaces.minecraft.IMinecraftRenderWrapper;
 import com.seibel.distanthorizons.core.wrapperInterfaces.modAccessor.IIrisAccessor;
 
@@ -40,9 +41,12 @@ import java.awt.*;
  *     <li>each {@link com.seibel.distanthorizons.core.render.QuadTree.LodRenderSection LodRenderSection}
  *     keeps a tiny {@link SectionCoverageInfo} built alongside its render data;</li>
  *     <li>{@link MissingLodCoverageMap} rasterizes the enabled sections into a low resolution
- *     top-down texture around the camera and fades it over time;</li>
- *     <li>the backend's {@link IDhMissingLodFogRenderer} draws a screen space pass that fogs
- *     LOD pixels by their coverage and ray-marches the map for pixels DH didn't draw (the holes).</li>
+ *     top-down map around the camera;</li>
+ *     <li>{@link MissingLodEdgeMap} finds, for each horizontal direction, the distance to the first
+ *     area without LODs (the edge), smoothed over time;</li>
+ *     <li>the backend's {@link IDhMissingLodFogRenderer} draws a screen space pass like vanilla's
+ *     render distance fog: LOD pixels are fogged by their horizontal distance to the edge,
+ *     empty pixels below the horizon are fully fogged and the fog fades into the sky just above it.</li>
  * </ol>
  *
  * Shader packs replace DH's post processing and draw their own sky, so with a shader pack
@@ -66,7 +70,11 @@ public class MissingLodFogHandler
 	private static final long MAX_SHADER_PACK_FRAME_AGE_NANOS = 250_000_000L;
 
 	private final MissingLodCoverageMap coverageMap = new MissingLodCoverageMap();
-	private final MissingLodFogFrame frame = new MissingLodFogFrame();
+	private final MissingLodEdgeMap edgeMap = new MissingLodEdgeMap();
+	/** used to detect teleports, the edges then jump instead of fading */
+	private double lastCameraX = Double.NaN;
+	private double lastCameraZ = Double.NaN;
+private final MissingLodFogFrame frame = new MissingLodFogFrame();
 
 	/** set when a frame is waiting for {@link #renderOverShaderPack} */
 	private IDhMissingLodFogRenderer shaderPackFrameRenderer = null;
@@ -127,14 +135,37 @@ public class MissingLodFogHandler
 
 		try
 		{
-			this.coverageMap.update(
+			long nowNs = System.nanoTime();
+			double cameraX = renderParams.exactCameraPosition.x;
+			double cameraZ = renderParams.exactCameraPosition.z;
+			boolean targetsUpdated = this.coverageMap.update(
 				renderParams.clientLevelWrapper,
 				renderParams.renderBufferHandler.lodQuadTree,
-				renderParams.exactCameraPosition.x, renderParams.exactCameraPosition.z,
-				System.nanoTime());
+				cameraX, cameraZ, nowNs);
+
+			int texelWidth = this.coverageMap.getTexelWidthInBlocks();
+			boolean teleported = Double.isNaN(this.lastCameraX)
+				|| Math.abs(cameraX - this.lastCameraX) > texelWidth * 4
+				|| Math.abs(cameraZ - this.lastCameraZ) > texelWidth * 4;
+			this.lastCameraX = cameraX;
+			this.lastCameraZ = cameraZ;
+			if (this.coverageMap.consumeReset() || teleported)
+			{
+				this.edgeMap.snapNextUpdate();
+			}
+
+			// vanilla chunks are drawn over the LODs near the camera,
+			// LODs still loading there must not put the edge right next to the player
+			float startDistance = Math.max(0, (MC_RENDER.getRenderDistance() - 1) * LodUtil.CHUNK_WIDTH);
+			float radiusInBlocks = Config.Client.Advanced.Graphics.Quality.lodChunkRenderDistanceRadius.get() * LodUtil.CHUNK_WIDTH;
+			this.edgeMap.update(this.coverageMap, targetsUpdated, cameraX, cameraZ,
+				startDistance, radiusInBlocks,
+				Config.Client.Advanced.Graphics.Fog.MissingLodFog.transitionWidth.get(),
+				Config.Client.Advanced.Graphics.Fog.MissingLodFog.fadeInSeconds.get(),
+				nowNs);
 
 			float intensity = Config.Client.Advanced.Graphics.Fog.MissingLodFog.intensity.get();
-			if (!this.coverageMap.isAnyAreaMissing()
+			if (!this.edgeMap.isAnyEdgeVisible()
 				|| intensity <= 0.0f)
 			{
 				// nothing to hide, skip the GPU pass
@@ -155,7 +186,7 @@ public class MissingLodFogHandler
 			}
 			else
 			{
-				renderer.render(this.frame, this.coverageMap);
+				renderer.render(this.frame, this.coverageMap, this.edgeMap);
 			}
 		}
 		catch (Exception e)
@@ -190,7 +221,7 @@ public class MissingLodFogHandler
 
 		try
 		{
-			renderer.renderOverShaderPack(this.frame, this.coverageMap, targetFramebufferId, sceneDepthTextureId, width, height);
+			renderer.renderOverShaderPack(this.frame, this.coverageMap, this.edgeMap, targetFramebufferId, sceneDepthTextureId, width, height);
 		}
 		catch (Exception e)
 		{
