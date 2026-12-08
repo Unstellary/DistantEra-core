@@ -82,6 +82,8 @@
     "CPU Load",
   "distanthorizons.config.client.threadPresetSetting.@tooltip":
     "Modifies how many threads Distant Horizons' will use. \n\nIncreasing this setting will increase the Distant Generator's speed and LOD loading speed, \nbut will also increase CPU/memory usage and may introduce stuttering. \n\nNote: This is a CPU relative setting. \nIt should put an equal amount of strain on a 2 core CPU as a 64 core CPU.",
+  "distanthorizons.config.client.distantEraPreset": "Preset",
+  "distanthorizons.config.client.distantEraPreset.@tooltip": "Sets every important option at once:\nLOD distance and detail, CPU usage, textured LODs,\nzoom quality and the fog over missing LODs.\n\nPerf: for weak PCs.\nLow: light.\nMedium: balanced (default).\nHigh: best image, for high-end PCs.\n\nChanging one of these options by hand switches the preset to Custom.",
     
   "distanthorizons.config.client.optionsButton":
     "Show The Options Button",
@@ -992,6 +994,11 @@
     "4. Aggressive",
   "distanthorizons.config.enum.EDhApiThreadPreset.I_PAID_FOR_THE_WHOLE_CPU":
     "5. I Paid For The Whole CPU",
+  "distanthorizons.config.enum.EDistantEraPreset.CUSTOM": "Custom",
+  "distanthorizons.config.enum.EDistantEraPreset.PERF": "1. Perf",
+  "distanthorizons.config.enum.EDistantEraPreset.LOW": "2. Low",
+  "distanthorizons.config.enum.EDistantEraPreset.MEDIUM": "3. Medium",
+  "distanthorizons.config.enum.EDistantEraPreset.HIGH": "4. High",
     
   "distanthorizons.config.enum.EDhApiMaxHorizontalResolution.BLOCK":
     "1. Block",

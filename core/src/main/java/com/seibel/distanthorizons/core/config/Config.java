@@ -63,18 +63,18 @@ public class Config
 			.setAppearance(EConfigEntryAppearance.ONLY_IN_GUI)
 			.build();
 		
-		public static ConfigUiLinkedEntry quickLodChunkRenderDistance = new ConfigUiLinkedEntry(Client.Advanced.Graphics.Quality.lodChunkRenderDistanceRadius);
-		
+		// DistantEra: replaced in the UI by distantEraPreset (still usable through the API)
 		public static ConfigEntry<EDhApiQualityPreset> qualityPresetSetting = new ConfigEntry.Builder<EDhApiQualityPreset>()
 			.set(EDhApiQualityPreset.MEDIUM) // the default value is set via the listener when accessed
-			.setAppearance(EConfigEntryAppearance.ONLY_IN_GUI)
+			.setAppearance(EConfigEntryAppearance.ONLY_IN_API)
 			.addListener(RenderQualityPresetConfigEventHandler.INSTANCE)
 			.build();
 		
 		public static ConfigEntry<EDhApiThreadPreset> threadPresetSetting = new ConfigEntry.Builder<EDhApiThreadPreset>()
 			.setChatCommandName("common.threadPreset")
 			.set(EDhApiThreadPreset.BALANCED) // the default value is set via the listener when accessed
-			.setAppearance(EConfigEntryAppearance.ONLY_IN_GUI)
+			// DistantEra: replaced in the UI by distantEraPreset (still usable through the API and chat command)
+			.setAppearance(EConfigEntryAppearance.ONLY_IN_API)
 			.addListener(ThreadPresetConfigEventHandler.INSTANCE)
 			.comment("Modifies how many threads Distant Horizons will use. \n\n" +
 				"Increasing this setting will increase the Distant Generator's speed and LOD loading speed, \n" +
@@ -83,7 +83,29 @@ public class Config
 				"It should put an equal amount of strain on a 2 core CPU as a 64 core CPU."
 			)
 			.build();
-		
+
+		/**
+		 * DistantEra: the one preset shown in the UI. <br>
+		 * Must be declared after the presets above, its handler controls the thread preset.
+		 */
+		public static ConfigEntry<EDistantEraPreset> distantEraPreset = new ConfigEntry.Builder<EDistantEraPreset>()
+			.set(EDistantEraPreset.MEDIUM) // the real value is computed from the controlled options when the config loads
+			.setAppearance(EConfigEntryAppearance.ONLY_IN_GUI)
+			.addListener(DistantEraPresetConfigEventHandler.INSTANCE)
+			.comment(""
+				+ "Sets every important option at once: LOD distance, detail, CPU usage, \n"
+				+ "textured LODs, zoom quality and the fog over missing LODs. \n"
+				+ "\n"
+				+ EDistantEraPreset.PERF + ": for weak PCs. \n"
+				+ EDistantEraPreset.LOW + ": light. \n"
+				+ EDistantEraPreset.MEDIUM + ": balanced (default). \n"
+				+ EDistantEraPreset.HIGH + ": best image, for high-end PCs. \n"
+				+ "\n"
+				+ "Changing one of these options by hand switches the preset to " + EDistantEraPreset.CUSTOM + ".")
+			.build();
+
+		public static ConfigUiLinkedEntry quickLodChunkRenderDistance = new ConfigUiLinkedEntry(Client.Advanced.Graphics.Quality.lodChunkRenderDistanceRadius);
+
 		public static ConfigUiLinkedEntry quickWorldGeneratorPlan = new ConfigUiLinkedEntry(Common.WorldGenerator.generatorPlan);
 		
 		public static ConfigUiLinkedEntry quickShowWorldGenProgress = new ConfigUiLinkedEntry(Common.WorldGenerator.showGenerationProgress);
@@ -2291,6 +2313,8 @@ public class Config
 			{
 				ThreadPresetConfigEventHandler.INSTANCE.setUiOnlyConfigValues();
 				RenderQualityPresetConfigEventHandler.INSTANCE.setUiOnlyConfigValues();
+				// DistantEra: after the thread preset, which it reads
+				DistantEraPresetConfigEventHandler.INSTANCE.setUiOnlyConfigValues();
 				QuickRenderToggleConfigEventHandler.INSTANCE.setUiOnlyConfigValues();
 				
 				IgnoredDimensionCsvHandler.INSTANCE.onConfigValueSet();

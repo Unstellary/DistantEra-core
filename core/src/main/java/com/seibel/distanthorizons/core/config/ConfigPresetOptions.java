@@ -63,6 +63,9 @@ public class ConfigPresetOptions<TQuickEnum, TConfig>
 		}
 	}
 	
+	/** DistantEra: the value this option takes for the given preset (null if the preset doesn't set it) */
+	public TConfig getValue(TQuickEnum quickQuality) { return this.configOptionByQualityOption.get(quickQuality); }
+	
 	public HashSet<TQuickEnum> getPossibleQualitiesFromCurrentOptionValue()
 	{
 		// get true value so we can ignore API overrides,
