@@ -71,21 +71,22 @@ public class DistantEraPresetConfigEventHandler extends AbstractPresetConfigEven
 	private DistantEraPresetConfigEventHandler()
 	{
 		// distance and LOD detail
-		this.option(Config.Client.Advanced.Graphics.Quality.lodChunkRenderDistanceRadius, 64, 128, 256, 512);
+		// High stays playable: EXTREME qualities and 512 chunks cost a lot of geometry and CPU for little visible gain
+		this.option(Config.Client.Advanced.Graphics.Quality.lodChunkRenderDistanceRadius, 64, 128, 256, 384);
 		this.option(Config.Client.Advanced.Graphics.Quality.horizontalQuality,
-			EDhApiHorizontalQuality.LOWEST, EDhApiHorizontalQuality.LOW, EDhApiHorizontalQuality.MEDIUM, EDhApiHorizontalQuality.EXTREME);
+			EDhApiHorizontalQuality.LOWEST, EDhApiHorizontalQuality.LOW, EDhApiHorizontalQuality.MEDIUM, EDhApiHorizontalQuality.HIGH);
 		this.option(Config.Client.Advanced.Graphics.Quality.verticalQuality,
-			EDhApiVerticalQuality.LOW, EDhApiVerticalQuality.LOW, EDhApiVerticalQuality.MEDIUM, EDhApiVerticalQuality.EXTREME);
+			EDhApiVerticalQuality.LOW, EDhApiVerticalQuality.LOW, EDhApiVerticalQuality.MEDIUM, EDhApiVerticalQuality.HIGH);
 		this.option(Config.Client.Advanced.Graphics.Quality.maxHorizontalResolution,
 			EDhApiMaxHorizontalResolution.TWO_BLOCKS, EDhApiMaxHorizontalResolution.BLOCK, EDhApiMaxHorizontalResolution.BLOCK, EDhApiMaxHorizontalResolution.BLOCK);
 
 		// CPU
 		this.option(Config.Client.threadPresetSetting,
-			EDhApiThreadPreset.MINIMAL_IMPACT, EDhApiThreadPreset.LOW_IMPACT, EDhApiThreadPreset.BALANCED, EDhApiThreadPreset.AGGRESSIVE);
+			EDhApiThreadPreset.MINIMAL_IMPACT, EDhApiThreadPreset.LOW_IMPACT, EDhApiThreadPreset.BALANCED, EDhApiThreadPreset.BALANCED);
 
 		// textures and block shapes
 		this.option(Config.Client.Advanced.Graphics.Texture.enableTexturedLods, false, true, true, true);
-		this.option(Config.Client.Advanced.Graphics.Texture.maxTexturedLodDetailLevel, 0, 1, 2, 4);
+		this.option(Config.Client.Advanced.Graphics.Texture.maxTexturedLodDetailLevel, 0, 1, 2, 3);
 		this.option(Config.Client.Advanced.Graphics.Model.enableBlockModels, false, false, true, true);
 		this.option(Config.Client.Advanced.Graphics.Model.enableNonCollidingBlockModels, false, false, true, true);
 		this.option(Config.Client.Advanced.Graphics.Quality.grassSideRendering,
