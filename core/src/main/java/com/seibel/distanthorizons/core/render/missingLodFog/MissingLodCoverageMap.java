@@ -50,7 +50,7 @@ import java.util.Arrays;
  *
  * Everything here is backend independent and only runs on the render thread.
  */
-public class MissingLodCoverageMap
+public class MissingLodCoverageMap implements MissingLodEdgeMap.ICoverageSource
 {
 	/** texels along one side of the map */
 	public static final int SIZE = 256;
@@ -71,6 +71,8 @@ public class MissingLodCoverageMap
 
 	private final float[] currentCoverage = new float[TEXEL_COUNT];
 	private final float[] targetCoverage = new float[TEXEL_COUNT];
+	/** coverage targets before blurring, used to find the edges (see {@link MissingLodEdgeMap}) */
+	private final float[] rawCoverage = new float[TEXEL_COUNT];
 	private final float[] surfaceHeight = new float[TEXEL_COUNT];
 	/** world texel position each array index currently represents, used to detect texels that wrapped around */
 	private final long[] texelWorldKey = new long[TEXEL_COUNT];
@@ -89,6 +91,8 @@ public class MissingLodCoverageMap
 	private long lastFrameNs = 0;
 	/** true until the first targets have been computed after a settings change */
 	private boolean snapToTarget = false;
+	/** set when the map was reset (new level, render distance change), until read */
+	private boolean wasReset = true;
 
 	private boolean textureDirty = true;
 	private boolean anyMissing = true;
@@ -115,8 +119,10 @@ public class MissingLodCoverageMap
 	/**
 	 * Updates the coverage targets (throttled) and advances the time fade. <br>
 	 * Must be called once per frame on the render thread before the texture data is read.
+	 *
+	 * @return true if the coverage targets were recomputed this frame
 	 */
-	public void update(IClientLevelWrapper level, LodQuadTree quadTree, double cameraX, double cameraZ, long nowNs)
+	public boolean update(IClientLevelWrapper level, LodQuadTree quadTree, double cameraX, double cameraZ, long nowNs)
 	{
 		int radiusInBlocks = Config.Client.Advanced.Graphics.Quality.lodChunkRenderDistanceRadius.get() * LodUtil.CHUNK_WIDTH;
 		int texelWidth = computeTexelWidth(radiusInBlocks);
@@ -134,6 +140,7 @@ public class MissingLodCoverageMap
 			forceTargetUpdate = true;
 			this.snapToTarget = false;
 			this.lastFrameNs = nowNs;
+			this.wasReset = true;
 		}
 		else if (texelWidth != this.texelWidth)
 		{
@@ -142,6 +149,7 @@ public class MissingLodCoverageMap
 			Arrays.fill(this.texelWorldKey, Long.MIN_VALUE);
 			forceTargetUpdate = true;
 			this.snapToTarget = true;
+			this.wasReset = true;
 		}
 
 
@@ -159,6 +167,7 @@ public class MissingLodCoverageMap
 		{
 			this.writeTextureData();
 		}
+		return targetsUpdated;
 	}
 
 	private static int computeTexelWidth(int radiusInBlocks)
@@ -256,6 +265,7 @@ public class MissingLodCoverageMap
 					coverage = Math.min(1.0f, coveredArea[index] / texelArea);
 				}
 				this.targetCoverage[index] = coverage;
+				this.rawCoverage[index] = coverage;
 			}
 		}
 
@@ -529,7 +539,28 @@ public class MissingLodCoverageMap
 	/** @return true if some area inside the LOD render distance is (partially) missing */
 	public boolean isAnyAreaMissing() { return this.anyMissing; }
 
+	@Override
 	public int getTexelWidthInBlocks() { return this.texelWidth; }
+	
+	/**
+	 * Unblurred, not faded coverage target (0-1) of the texel containing the given position.
+	 * Only valid within the LOD render distance of the camera position given to the last {@link #update}.
+	 */
+	@Override
+	public float getRawCoverage(double worldX, double worldZ)
+	{
+		int texelX = Math.floorDiv((int) Math.floor(worldX), this.texelWidth);
+		int texelZ = Math.floorDiv((int) Math.floor(worldZ), this.texelWidth);
+		return this.rawCoverage[toIndex(texelX, texelZ)];
+	}
+	
+	/** @return true once after the map was reset (new level, render distance change) */
+	public boolean consumeReset()
+	{
+		boolean reset = this.wasReset;
+		this.wasReset = false;
+		return reset;
+	}
 	/** @return the world width covered by one repetition of the texture */
 	public int getMapWidthInBlocks() { return this.texelWidth * SIZE; }
 
