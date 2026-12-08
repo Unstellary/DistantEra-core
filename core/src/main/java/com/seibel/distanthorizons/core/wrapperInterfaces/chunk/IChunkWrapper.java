@@ -215,9 +215,15 @@ public interface IChunkWrapper extends IBindable
 		return hash;
 	}
 	
+	/**
+	 * DistantEra: bumped when the way chunks are turned into LODs changes (IE copycats now use the copied block),
+	 * every stored chunk hash then differs once and the chunk's LOD is rebuilt the next time it's loaded.
+	 */
+	int DISTANTERA_LOD_REVISION = 1;
+	
 	default int getBlockBiomeHashCode()
 	{
-		int hash = 31;
+		int hash = 31 + DISTANTERA_LOD_REVISION * 7919;
 		int primeBlockMultiplier = 227;
 		int primeBiomeMultiplier = 701;
 		int primeHeightMultiplier = 137;
